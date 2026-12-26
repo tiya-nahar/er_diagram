@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutGrid, Plus, Trash2 } from 'lucide-react';
 import ReactFlow, {
   Background,
@@ -15,18 +15,52 @@ import { v4 as uuidv4 } from 'uuid';
 import {
   buildChenDiagram,
   moveChenNode,
-  type ChenNode,
+  type Point,
   type SavedPositions,
 } from '../../diagram/chen';
-import { useDesignStore } from '../../store/designStore';
+import {
+  buildCrowDiagram,
+  clearPositions,
+  moveCrowNode,
+} from '../../diagram/crowsFoot';
+import type { DesignModel } from '../../model';
+import { useDesignStore, type Notation } from '../../store/designStore';
 import { ChenEdgeView, ChenNodeView } from './ChenShapes';
+import { CrowEdgeView, CrowNodeView } from './CrowShapes';
 import { AttributeRow, EntityEditor } from './EntityEditor';
 import { RelationshipEditor } from './RelationshipEditor';
 import { TextField } from './fields';
 import { isTyping } from './isTyping';
 
-const nodeTypes = { chen: ChenNodeView };
-const edgeTypes = { chen: ChenEdgeView };
+const nodeTypes = { chen: ChenNodeView, crow: CrowNodeView };
+const edgeTypes = { chen: ChenEdgeView, crow: CrowEdgeView };
+
+const NOTATIONS: { id: Notation; label: string }[] = [
+  { id: 'chen', label: 'Chen' },
+  { id: 'crow', label: "Crow's Foot" },
+];
+
+/** Both notations in one shape, so the canvas treats them the same. */
+const buildDiagram = (
+  notation: Notation,
+  model: DesignModel,
+  positions: SavedPositions
+) => {
+  if (notation === 'chen') {
+    const diagram = buildChenDiagram(model, positions);
+    return {
+      ...diagram,
+      move: (id: string, center: Point) =>
+        moveChenNode(diagram, positions, id, center),
+    };
+  }
+  const diagram = buildCrowDiagram(model, positions);
+  return {
+    ...diagram,
+    move: (id: string, center: Point) =>
+      moveCrowNode(diagram, positions, id, center),
+  };
+};
 
 export function CanvasView() {
   return (
@@ -43,21 +77,23 @@ function Diagram() {
   const model = useDesignStore((state) => state.model);
   const positions = useDesignStore((state) => state.positions);
   const selectedId = useDesignStore((state) => state.selectedId);
-  const { run, select, setPositions, removeSelected } = useDesignStore.getState();
+  const notation = useDesignStore((state) => state.notation);
+  const { run, select, setPositions, setNotation, removeSelected } =
+    useDesignStore.getState();
   const { fitView } = useReactFlow();
 
   // Positions while a shape is being dragged; saved once it is dropped.
   const [dragged, setDragged] = useState<SavedPositions | null>(null);
   const diagram = useMemo(
-    () => buildChenDiagram(model, dragged ?? positions),
-    [model, positions, dragged]
+    () => buildDiagram(notation, model, dragged ?? positions),
+    [notation, model, positions, dragged]
   );
 
-  const nodes = useMemo<Node<ChenNode>[]>(
+  const nodes = useMemo<Node[]>(
     () =>
       diagram.nodes.map((node) => ({
         id: node.id,
-        type: 'chen',
+        type: notation,
         data: node,
         selected: node.id === selectedId,
         // Known sizes let the view fit new shapes before they are measured.
@@ -68,20 +104,20 @@ function Diagram() {
           y: node.center.y - node.height / 2,
         },
       })),
-    [diagram, selectedId]
+    [diagram, notation, selectedId]
   );
   const edges = useMemo(
     () =>
       diagram.edges.map((edge) => ({
         id: edge.id,
-        type: 'chen',
+        type: notation,
         source: edge.source,
         target: edge.target,
         sourceHandle: 'center',
         targetHandle: 'center',
         data: edge,
       })),
-    [diagram]
+    [diagram, notation]
   );
 
   useEffect(() => {
@@ -99,7 +135,7 @@ function Diagram() {
       const node = diagram.nodes.find((n) => n.id === change.id);
       if (!node) return;
       setDragged(
-        moveChenNode(diagram, dragged ?? positions, node.id, {
+        diagram.move(node.id, {
           x: change.position.x + node.width / 2,
           y: change.position.y + node.height / 2,
         })
@@ -112,7 +148,7 @@ function Diagram() {
   const shapeCount = model.entities.length + model.relationships.length;
   useEffect(() => {
     fitView({ padding: 0.15, maxZoom: 1.2, duration: 300 });
-  }, [shapeCount, arrangeCount, fitView]);
+  }, [shapeCount, arrangeCount, notation, fitView]);
 
   const addEntity = () => {
     const names = new Set(model.entities.map((e) => e.name.toLowerCase()));
@@ -123,7 +159,11 @@ function Diagram() {
     if (run({ type: 'createEntity', id, name })) select(id);
   };
 
+  // Where a connecting drag began, until it has made a connection.
+  const connectingFrom = useRef<string | null>(null);
+
   const connect = ({ source, target }: Connection) => {
+    connectingFrom.current = null;
     if (!source || !target || source === target) return;
     const id = uuidv4();
     if (
@@ -157,12 +197,29 @@ function Diagram() {
         </CanvasButton>
         <CanvasButton
           onClick={() => {
-            setPositions({});
+            setPositions(clearPositions(positions, notation));
             setArrangeCount((count) => count + 1);
           }}
         >
           <LayoutGrid size={16} /> Auto arrange
         </CanvasButton>
+      </div>
+      <div className="absolute right-4 top-4 z-10 flex gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+        {NOTATIONS.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={notation === id}
+            onClick={() => setNotation(id)}
+            className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+              notation === id
+                ? 'bg-slate-900 text-white'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
       <ReactFlow
@@ -177,11 +234,27 @@ function Diagram() {
         }}
         onNodeClick={(_event, node) => select(node.id)}
         onEdgeClick={(_event, edge) =>
-          // Every line ends at the relationship or attribute it belongs to.
-          select(edge.target)
+          // A Chen line ends at the relationship or attribute it belongs to; a
+          // Crow's Foot line is the relationship.
+          select(notation === 'chen' ? edge.target : edge.id)
         }
         onPaneClick={() => select(null)}
         onConnect={connect}
+        onConnectStart={(_event, { nodeId }) => {
+          connectingFrom.current = nodeId;
+        }}
+        onConnectEnd={(event) => {
+          // Dropping anywhere on an entity counts, not only near its dots.
+          const source = connectingFrom.current;
+          connectingFrom.current = null;
+          const target =
+            event.target instanceof Element
+              ? event.target.closest('.react-flow__node')?.getAttribute('data-id')
+              : null;
+          if (source && target && model.entities.some((e) => e.id === target)) {
+            connect({ source, target, sourceHandle: null, targetHandle: null });
+          }
+        }}
         connectionMode={ConnectionMode.Loose}
         connectionRadius={70}
         deleteKeyCode={null}

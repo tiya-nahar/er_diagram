@@ -18,7 +18,12 @@ interface Snapshot {
 /** Removals that can also take their dependents with them. */
 type RemovalOperation = Extract<ModelOperation, { cascade?: boolean }>;
 
+export type Notation = 'chen' | 'crow';
+
 export interface DesignState extends Snapshot {
+  /** How the canvas draws the design. It never changes the design itself. */
+  notation: Notation;
+  setNotation: (notation: Notation) => void;
   selectedId: string | null;
   error: string | null;
   past: Snapshot[];
@@ -85,6 +90,8 @@ export const useDesignStore = create<DesignState>((set, get) => {
 
   return {
     ...opened(projects?.loadCurrent() ?? null),
+    notation: 'chen',
+    setNotation: (notation) => set({ notation }),
 
     openProject: (project) => {
       set(opened(project));

@@ -157,7 +157,7 @@ const autoLayout = (
 };
 
 /** Fits new items around a diagram the user has already arranged by hand. */
-const placeMissing = (
+export const placeMissing = (
   model: DesignModel,
   sizes: Map<string, { width: number; height: number }>,
   saved: SavedPositions

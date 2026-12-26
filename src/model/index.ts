@@ -11,3 +11,5 @@ export type {
   ParticipantInput,
 } from './operations';
 export { identifierOf, toggleIdentifier } from './identifier';
+export { deriveReferences } from './references';
+export type { Reference, ReferenceColumn } from './references';

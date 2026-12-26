@@ -1,11 +1,10 @@
 import {
   BaseEdge,
-  Handle,
-  Position,
   type EdgeProps,
   type NodeProps,
 } from 'reactflow';
 import type { ChenEdge, ChenNode, ChenShape } from '../../diagram/chen';
+import { CenterHandle, ConnectDots } from './handles';
 
 const COLORS: Record<'entity' | 'relationship' | 'attribute', [string, string]> = {
   entity: ['#1d4ed8', '#eff6ff'],
@@ -49,36 +48,8 @@ export function ChenNodeView({ data, selected }: NodeProps<ChenNode>) {
       </div>
 
       {/* Lines run centre to centre, behind the filled shapes. */}
-      <Handle
-        id="center"
-        type="source"
-        position={Position.Bottom}
-        isConnectable={false}
-        style={{
-          left: '50%',
-          top: '50%',
-          bottom: 'auto',
-          width: 1,
-          height: 1,
-          minWidth: 0,
-          minHeight: 0,
-          border: 0,
-          opacity: 0,
-          pointerEvents: 'none',
-          transform: 'none',
-        }}
-      />
-      {isEntity &&
-        [Position.Left, Position.Right].map((position) => (
-          <Handle
-            key={position}
-            id={position}
-            type="source"
-            position={position}
-            title="Drag to another entity to connect them"
-            style={{ width: 14, height: 14, background: '#f59e0b', border: '2px solid white' }}
-          />
-        ))}
+      <CenterHandle />
+      {isEntity && <ConnectDots />}
     </div>
   );
 }
