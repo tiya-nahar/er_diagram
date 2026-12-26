@@ -1,0 +1,324 @@
+import { useEffect, useMemo, useState } from 'react';
+import { LayoutGrid, Plus, Trash2 } from 'lucide-react';
+import ReactFlow, {
+  Background,
+  ConnectionMode,
+  Controls,
+  ReactFlowProvider,
+  useReactFlow,
+  type Connection,
+  type Node,
+  type NodeChange,
+} from 'reactflow';
+import 'reactflow/dist/style.css';
+import { v4 as uuidv4 } from 'uuid';
+import {
+  buildChenDiagram,
+  moveChenNode,
+  type ChenNode,
+  type SavedPositions,
+} from '../../diagram/chen';
+import { useDesignStore } from '../../store/designStore';
+import { ChenEdgeView, ChenNodeView } from './ChenShapes';
+import { AttributeRow, EntityEditor } from './EntityEditor';
+import { RelationshipEditor } from './RelationshipEditor';
+import { TextField } from './fields';
+import { isTyping } from './isTyping';
+
+const nodeTypes = { chen: ChenNodeView };
+const edgeTypes = { chen: ChenEdgeView };
+
+export function CanvasView() {
+  return (
+    <div className="grid h-full grid-cols-[minmax(0,1fr)_22rem] gap-4">
+      <ReactFlowProvider>
+        <Diagram />
+      </ReactFlowProvider>
+      <SidePanel />
+    </div>
+  );
+}
+
+function Diagram() {
+  const model = useDesignStore((state) => state.model);
+  const positions = useDesignStore((state) => state.positions);
+  const selectedId = useDesignStore((state) => state.selectedId);
+  const { run, select, setPositions, removeSelected } = useDesignStore.getState();
+  const { fitView } = useReactFlow();
+
+  // Positions while a shape is being dragged; saved once it is dropped.
+  const [dragged, setDragged] = useState<SavedPositions | null>(null);
+  const diagram = useMemo(
+    () => buildChenDiagram(model, dragged ?? positions),
+    [model, positions, dragged]
+  );
+
+  const nodes = useMemo<Node<ChenNode>[]>(
+    () =>
+      diagram.nodes.map((node) => ({
+        id: node.id,
+        type: 'chen',
+        data: node,
+        selected: node.id === selectedId,
+        // Known sizes let the view fit new shapes before they are measured.
+        width: node.width,
+        height: node.height,
+        position: {
+          x: node.center.x - node.width / 2,
+          y: node.center.y - node.height / 2,
+        },
+      })),
+    [diagram, selectedId]
+  );
+  const edges = useMemo(
+    () =>
+      diagram.edges.map((edge) => ({
+        id: edge.id,
+        type: 'chen',
+        source: edge.source,
+        target: edge.target,
+        sourceHandle: 'center',
+        targetHandle: 'center',
+        data: edge,
+      })),
+    [diagram]
+  );
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isTyping(event.target)) return;
+      if (event.key === 'Delete' || event.key === 'Backspace') removeSelected();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [removeSelected]);
+
+  const onNodesChange = (changes: NodeChange[]) => {
+    changes.forEach((change) => {
+      if (change.type !== 'position' || !change.position) return;
+      const node = diagram.nodes.find((n) => n.id === change.id);
+      if (!node) return;
+      setDragged(
+        moveChenNode(diagram, dragged ?? positions, node.id, {
+          x: change.position.x + node.width / 2,
+          y: change.position.y + node.height / 2,
+        })
+      );
+    });
+  };
+
+  // An effect, because the view can only fit shapes React Flow already has.
+  const [arrangeCount, setArrangeCount] = useState(0);
+  const shapeCount = model.entities.length + model.relationships.length;
+  useEffect(() => {
+    fitView({ padding: 0.15, maxZoom: 1.2, duration: 300 });
+  }, [shapeCount, arrangeCount, fitView]);
+
+  const addEntity = () => {
+    const names = new Set(model.entities.map((e) => e.name.toLowerCase()));
+    let name = 'New entity';
+    for (let n = 2; names.has(name.toLowerCase()); n += 1) name = `New entity ${n}`;
+
+    const id = uuidv4();
+    if (run({ type: 'createEntity', id, name })) select(id);
+  };
+
+  const connect = ({ source, target }: Connection) => {
+    if (!source || !target || source === target) return;
+    const id = uuidv4();
+    if (
+      run({
+        type: 'createRelationship',
+        id,
+        name: 'relates to',
+        participants: [
+          { entityId: source, multiplicity: '1' },
+          { entityId: target, multiplicity: 'N' },
+        ],
+      })
+    ) {
+      select(id);
+    }
+  };
+
+  return (
+    <div
+      className="relative overflow-hidden rounded-3xl border border-slate-200 bg-white"
+      onPointerDownCapture={() => {
+        // The canvas keeps focus where it was, so finish any edit in the panel.
+        if (isTyping(document.activeElement)) {
+          (document.activeElement as HTMLElement).blur();
+        }
+      }}
+    >
+      <div className="absolute left-4 top-4 z-10 flex gap-2">
+        <CanvasButton onClick={addEntity}>
+          <Plus size={16} /> Add entity
+        </CanvasButton>
+        <CanvasButton
+          onClick={() => {
+            setPositions({});
+            setArrangeCount((count) => count + 1);
+          }}
+        >
+          <LayoutGrid size={16} /> Auto arrange
+        </CanvasButton>
+      </div>
+
+      <ReactFlow
+        nodes={nodes}
+        edges={edges}
+        nodeTypes={nodeTypes}
+        edgeTypes={edgeTypes}
+        onNodesChange={onNodesChange}
+        onNodeDragStop={() => {
+          if (dragged) setPositions(dragged);
+          setDragged(null);
+        }}
+        onNodeClick={(_event, node) => select(node.id)}
+        onEdgeClick={(_event, edge) =>
+          // Every line ends at the relationship or attribute it belongs to.
+          select(edge.target)
+        }
+        onPaneClick={() => select(null)}
+        onConnect={connect}
+        connectionMode={ConnectionMode.Loose}
+        connectionRadius={70}
+        deleteKeyCode={null}
+        edgesFocusable={false}
+        minZoom={0.2}
+        fitView
+        fitViewOptions={{ padding: 0.15, maxZoom: 1.2 }}
+      >
+        <Background color="#e2e8f0" gap={20} />
+        <Controls showInteractive={false} position="bottom-left" />
+      </ReactFlow>
+
+      {model.entities.length === 0 && (
+        <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-slate-500">
+          Your diagram will appear here. Start in the form, or add an entity.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function CanvasButton({
+  onClick,
+  children,
+}: {
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+    >
+      {children}
+    </button>
+  );
+}
+
+function SidePanel() {
+  const model = useDesignStore((state) => state.model);
+  const selectedId = useDesignStore((state) => state.selectedId);
+  const run = useDesignStore((state) => state.run);
+  const remove = useDesignStore((state) => state.remove);
+  const select = useDesignStore((state) => state.select);
+
+  const entity = model.entities.find((e) => e.id === selectedId);
+  const owner = model.entities.find((e) =>
+    e.attributes.some((a) => a.id === selectedId)
+  );
+  const attribute = owner?.attributes.find((a) => a.id === selectedId);
+  const relationship = model.relationships.find((r) => r.id === selectedId);
+
+  return (
+    <aside className="overflow-y-auto rounded-3xl border border-slate-200 bg-white p-5">
+      {entity && (
+        <div key={entity.id} className="space-y-4">
+          <PanelHeader
+            what="Entity"
+            onDelete={() => remove({ type: 'deleteEntity', entityId: entity.id })}
+          />
+          <TextField
+            label="Entity name"
+            className="w-full font-semibold"
+            value={entity.name}
+            onSave={(name) =>
+              run({ type: 'updateEntity', entityId: entity.id, name })
+            }
+          />
+          <EntityEditor entity={entity} onOpenRelationship={select} />
+        </div>
+      )}
+      {owner && attribute && (
+        <div key={attribute.id} className="space-y-4">
+          <PanelHeader what="Attribute" />
+          <AttributeRow entity={owner} attribute={attribute} />
+          <button
+            type="button"
+            onClick={() => select(owner.id)}
+            className="text-sm font-semibold underline decoration-amber-400 decoration-2 underline-offset-4"
+          >
+            Open {owner.name}
+          </button>
+        </div>
+      )}
+      {relationship && (
+        <div key={relationship.id} className="space-y-4">
+          <PanelHeader
+            what="Relationship"
+            onDelete={() =>
+              remove({ type: 'deleteRelationship', relationshipId: relationship.id })
+            }
+          />
+          <TextField
+            label="Relationship name"
+            className="w-full font-semibold"
+            value={relationship.name}
+            onSave={(name) =>
+              run({
+                type: 'updateRelationship',
+                relationshipId: relationship.id,
+                name,
+              })
+            }
+          />
+          <RelationshipEditor relationship={relationship} />
+        </div>
+      )}
+      {!entity && !attribute && !relationship && (
+        <div className="space-y-3 text-sm leading-6 text-slate-500">
+          <p className="font-semibold text-slate-900">Make small changes here</p>
+          <p>Click a shape or line to see its options.</p>
+          <p>Drag a shape to move it.</p>
+          <p>
+            To connect two entities, click one and use Relationships, or drag
+            from its orange dot to the other.
+          </p>
+          <p>Press Delete to remove the selected shape.</p>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+function PanelHeader({ what, onDelete }: { what: string; onDelete?: () => void }) {
+  return (
+    <div className="flex items-center justify-between">
+      <p className="text-sm font-semibold text-amber-600">{what}</p>
+      {onDelete && (
+        <button
+          type="button"
+          onClick={onDelete}
+          className="flex items-center gap-1.5 rounded-xl px-2 py-1 text-sm text-slate-500 transition hover:bg-red-50 hover:text-red-600"
+        >
+          <Trash2 size={15} /> Delete
+        </button>
+      )}
+    </div>
+  );
+}

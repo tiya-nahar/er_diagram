@@ -149,9 +149,6 @@ const parseAttributeNodeId = (nodeId: string) => {
   };
 };
 
-const isEntityNode = (nodeType?: string) =>
-  nodeType === 'strongEntity' || nodeType === 'weakEntity';
-
 const isAttributeNode = (nodeType?: string) => Boolean(nodeType?.includes('Attribute'));
 
 const isRelationshipNode = (nodeType?: string) =>
