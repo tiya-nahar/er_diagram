@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { exampleOperations } from '../../model/example';
@@ -8,11 +8,22 @@ import { RelationshipEditor } from './RelationshipEditor';
 import { NewRelationship } from './NewRelationship';
 import { QuickAdd, TextField } from './fields';
 
-export function FormView({ onOpenCanvas }: { onOpenCanvas: () => void }) {
+export function FormView({
+  initialCard,
+  onOpenCanvas,
+}: {
+  /** The entity or relationship to start with open and in view. */
+  initialCard: string | null;
+  onOpenCanvas: () => void;
+}) {
   const model = useDesignStore((state) => state.model);
   const run = useDesignStore((state) => state.run);
   const remove = useDesignStore((state) => state.remove);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialCard);
+
+  useEffect(() => {
+    if (initialCard) document.getElementById(`card-${initialCard}`)?.scrollIntoView();
+  }, [initialCard]);
 
   const toggle = (id: string) => setOpenId(openId === id ? null : id);
   const nameOf = (id: string) =>
@@ -52,6 +63,7 @@ export function FormView({ onOpenCanvas }: { onOpenCanvas: () => void }) {
           {model.entities.map((entity) => (
             <Card
               key={entity.id}
+              id={entity.id}
               name={entity.name}
               what="Entity"
               summary={`${entity.kind === 'strong' ? '' : `${entity.kind}, `}${entity.attributes.length} attribute${entity.attributes.length === 1 ? '' : 's'}`}
@@ -82,6 +94,7 @@ export function FormView({ onOpenCanvas }: { onOpenCanvas: () => void }) {
             return (
               <Card
                 key={relationship.id}
+                id={relationship.id}
                 name={relationship.name}
                 what="Relationship"
                 summary={`${nameOf(a.entityId)} ${a.multiplicity} : ${b.multiplicity} ${nameOf(b.entityId)}`}
@@ -147,6 +160,7 @@ function Section({
 }
 
 function Card({
+  id,
   name,
   what,
   summary,
@@ -156,6 +170,7 @@ function Card({
   onDelete,
   children,
 }: {
+  id: string;
   name: string;
   what: string;
   summary: string;
@@ -166,7 +181,7 @@ function Card({
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-2xl border border-slate-200">
+    <div id={`card-${id}`} className="scroll-mt-4 rounded-2xl border border-slate-200">
       <div className="flex items-center gap-1 p-2">
         <button
           type="button"

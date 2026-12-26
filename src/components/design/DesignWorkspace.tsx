@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
-import { Check, FolderOpen, PenLine, Redo2, TriangleAlert, Undo2, Workflow, X } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Check, FolderOpen, ListChecks, PenLine, Redo2, TriangleAlert, Undo2, Workflow, X } from 'lucide-react';
+import { validateModel } from '../../model';
 import { useDesignStore } from '../../store/designStore';
 import { CanvasView } from './CanvasView';
+import { CheckView } from './CheckView';
 import { FormView } from './FormView';
 import { ProjectsView } from './ProjectsView';
 import { TextField } from './fields';
 import { isTyping } from './isTyping';
 
-type View = 'form' | 'canvas' | 'projects';
+type View = 'form' | 'canvas' | 'check' | 'projects';
 
 const VIEWS = [
   { id: 'form', label: 'Form', Icon: PenLine },
@@ -17,12 +19,21 @@ const VIEWS = [
 /** Form and canvas are two ways to edit the same Design Model. */
 export function DesignWorkspace() {
   const [view, setView] = useState<View>('form');
-  const name = useDesignStore((state) => state.model.name);
+  // The card the form opens with, when a problem in the check leads there.
+  const [formCard, setFormCard] = useState<string | null>(null);
+  const show = (next: View, card: string | null = null) => {
+    setFormCard(card);
+    setView(next);
+  };
+
+  const model = useDesignStore((state) => state.model);
+  const name = model.name;
+  const issues = useMemo(() => validateModel(model), [model]);
   const saveStatus = useDesignStore((state) => state.saveStatus);
   const error = useDesignStore((state) => state.error);
   const canUndo = useDesignStore((state) => state.past.length > 0);
   const canRedo = useDesignStore((state) => state.future.length > 0);
-  const { run, undo, redo, dismissError } = useDesignStore.getState();
+  const { run, select, undo, redo, dismissError } = useDesignStore.getState();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -76,7 +87,7 @@ export function DesignWorkspace() {
               key={id}
               type="button"
               aria-pressed={view === id}
-              onClick={() => setView(id)}
+              onClick={() => show(id)}
               className={`flex items-center gap-2 rounded-xl px-5 py-2 text-sm font-semibold transition ${
                 view === id
                   ? 'bg-slate-900 text-white'
@@ -89,18 +100,24 @@ export function DesignWorkspace() {
         </nav>
 
         <div className="flex gap-2">
-          <button
-            type="button"
-            aria-pressed={view === 'projects'}
-            onClick={() => setView('projects')}
-            className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
-              view === 'projects'
-                ? 'border-slate-900 bg-slate-900 text-white'
-                : 'border-slate-200 text-slate-700 hover:bg-slate-50'
-            }`}
-          >
+          <HeaderButton isOpen={view === 'check'} onClick={() => show('check')}>
+            <ListChecks size={16} /> Check design
+            {issues.length > 0 && (
+              <span
+                title={`${issues.length} to look at`}
+                className={`min-w-5 rounded-full px-1.5 text-center text-xs leading-5 ${
+                  issues[0].severity === 'high'
+                    ? 'bg-red-600 text-white'
+                    : 'bg-amber-400 text-slate-950'
+                }`}
+              >
+                {issues.length}
+              </span>
+            )}
+          </HeaderButton>
+          <HeaderButton isOpen={view === 'projects'} onClick={() => show('projects')}>
             <FolderOpen size={16} /> My designs
-          </button>
+          </HeaderButton>
           <HistoryButton label="Undo" onClick={undo} disabled={!canUndo}>
             <Undo2 size={18} />
           </HistoryButton>
@@ -111,9 +128,21 @@ export function DesignWorkspace() {
       </header>
 
       <main className="min-h-0 flex-1">
-        {view === 'form' && <FormView onOpenCanvas={() => setView('canvas')} />}
+        {view === 'form' && (
+          <FormView initialCard={formCard} onOpenCanvas={() => show('canvas')} />
+        )}
         {view === 'canvas' && <CanvasView />}
-        {view === 'projects' && <ProjectsView onOpen={() => setView('form')} />}
+        {view === 'check' && (
+          <CheckView
+            issues={issues}
+            onOpenForm={(card) => show('form', card)}
+            onOpenCanvas={(id) => {
+              select(id);
+              show('canvas');
+            }}
+          />
+        )}
+        {view === 'projects' && <ProjectsView onOpen={() => show('form')} />}
       </main>
 
       {error && (
@@ -128,6 +157,31 @@ export function DesignWorkspace() {
         </div>
       )}
     </div>
+  );
+}
+
+function HeaderButton({
+  isOpen,
+  onClick,
+  children,
+}: {
+  isOpen: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={isOpen}
+      onClick={onClick}
+      className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-semibold transition ${
+        isOpen
+          ? 'border-slate-900 bg-slate-900 text-white'
+          : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+      }`}
+    >
+      {children}
+    </button>
   );
 }
 

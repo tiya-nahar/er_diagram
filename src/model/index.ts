@@ -13,3 +13,5 @@ export type {
 export { identifierOf, toggleIdentifier } from './identifier';
 export { deriveReferences } from './references';
 export type { Reference, ReferenceColumn } from './references';
+export { validateModel } from './validation';
+export type { Severity, ValidationIssue, ValidationRule } from './validation';
