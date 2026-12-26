@@ -1,0 +1,419 @@
+{
+  "design": {
+    "id": "shared",
+    "name": "Company",
+    "version": 1,
+    "entities": [
+      {
+        "id": "room",
+        "name": "Room",
+        "description": "",
+        "kind": "weak",
+        "attributes": [
+          {
+            "id": "room-key",
+            "name": "Room No",
+            "description": "",
+            "kind": "simple",
+            "dataType": "INT",
+            "nullable": true,
+            "parentId": null
+          }
+        ],
+        "keys": [
+          {
+            "id": "room-k",
+            "role": "partial",
+            "attributeIds": [
+              "room-key"
+            ]
+          }
+        ],
+        "foreignKeys": [],
+        "owningRelationshipId": "has rooms"
+      },
+      {
+        "id": "floor",
+        "name": "Floor",
+        "description": "",
+        "kind": "weak",
+        "attributes": [
+          {
+            "id": "floor-key",
+            "name": "Floor No",
+            "description": "",
+            "kind": "simple",
+            "dataType": "INT",
+            "nullable": true,
+            "parentId": null
+          }
+        ],
+        "keys": [
+          {
+            "id": "floor-k",
+            "role": "partial",
+            "attributeIds": [
+              "floor-key"
+            ]
+          }
+        ],
+        "foreignKeys": [],
+        "owningRelationshipId": "has floors"
+      },
+      {
+        "id": "building",
+        "name": "Building",
+        "description": "",
+        "kind": "strong",
+        "attributes": [
+          {
+            "id": "building-key",
+            "name": "Building ID",
+            "description": "",
+            "kind": "simple",
+            "dataType": "INT",
+            "nullable": true,
+            "parentId": null
+          }
+        ],
+        "keys": [
+          {
+            "id": "building-k",
+            "role": "primary",
+            "attributeIds": [
+              "building-key"
+            ]
+          }
+        ],
+        "foreignKeys": [],
+        "owningRelationshipId": null
+      },
+      {
+        "id": "department",
+        "name": "Department",
+        "description": "",
+        "kind": "strong",
+        "attributes": [
+          {
+            "id": "department-key",
+            "name": "ID",
+            "description": "",
+            "kind": "simple",
+            "dataType": "INT",
+            "nullable": true,
+            "parentId": null
+          }
+        ],
+        "keys": [
+          {
+            "id": "department-k",
+            "role": "primary",
+            "attributeIds": [
+              "department-key"
+            ]
+          }
+        ],
+        "foreignKeys": [],
+        "owningRelationshipId": null
+      },
+      {
+        "id": "employee",
+        "name": "Employee",
+        "description": "",
+        "kind": "strong",
+        "attributes": [
+          {
+            "id": "employee-key",
+            "name": "ID",
+            "description": "",
+            "kind": "simple",
+            "dataType": "INT",
+            "nullable": true,
+            "parentId": null
+          }
+        ],
+        "keys": [
+          {
+            "id": "employee-k",
+            "role": "primary",
+            "attributeIds": [
+              "employee-key"
+            ]
+          }
+        ],
+        "foreignKeys": [],
+        "owningRelationshipId": null
+      },
+      {
+        "id": "passport",
+        "name": "Passport",
+        "description": "",
+        "kind": "strong",
+        "attributes": [
+          {
+            "id": "passport-key",
+            "name": "Passport No",
+            "description": "",
+            "kind": "simple",
+            "dataType": "INT",
+            "nullable": true,
+            "parentId": null
+          }
+        ],
+        "keys": [
+          {
+            "id": "passport-k",
+            "role": "primary",
+            "attributeIds": [
+              "passport-key"
+            ]
+          }
+        ],
+        "foreignKeys": [],
+        "owningRelationshipId": null
+      },
+      {
+        "id": "project",
+        "name": "Project",
+        "description": "",
+        "kind": "strong",
+        "attributes": [
+          {
+            "id": "project-key",
+            "name": "Project ID",
+            "description": "",
+            "kind": "simple",
+            "dataType": "INT",
+            "nullable": true,
+            "parentId": null
+          }
+        ],
+        "keys": [
+          {
+            "id": "project-k",
+            "role": "primary",
+            "attributeIds": [
+              "project-key"
+            ]
+          }
+        ],
+        "foreignKeys": [],
+        "owningRelationshipId": null
+      }
+    ],
+    "relationships": [
+      {
+        "id": "has floors",
+        "name": "has floors",
+        "description": "",
+        "participants": [
+          {
+            "entityId": "building",
+            "multiplicity": "1",
+            "participation": "partial",
+            "role": ""
+          },
+          {
+            "entityId": "floor",
+            "multiplicity": "N",
+            "participation": "total",
+            "role": ""
+          }
+        ]
+      },
+      {
+        "id": "has rooms",
+        "name": "has rooms",
+        "description": "",
+        "participants": [
+          {
+            "entityId": "floor",
+            "multiplicity": "1",
+            "participation": "partial",
+            "role": ""
+          },
+          {
+            "entityId": "room",
+            "multiplicity": "N",
+            "participation": "total",
+            "role": ""
+          }
+        ]
+      },
+      {
+        "id": "works in",
+        "name": "works in",
+        "description": "",
+        "participants": [
+          {
+            "entityId": "employee",
+            "multiplicity": "N",
+            "participation": "total",
+            "role": ""
+          },
+          {
+            "entityId": "department",
+            "multiplicity": "1",
+            "participation": "partial",
+            "role": ""
+          }
+        ]
+      },
+      {
+        "id": "advises",
+        "name": "advises",
+        "description": "",
+        "participants": [
+          {
+            "entityId": "department",
+            "multiplicity": "1",
+            "participation": "partial",
+            "role": ""
+          },
+          {
+            "entityId": "employee",
+            "multiplicity": "N",
+            "participation": "partial",
+            "role": ""
+          }
+        ]
+      },
+      {
+        "id": "manages",
+        "name": "manages",
+        "description": "",
+        "participants": [
+          {
+            "entityId": "employee",
+            "multiplicity": "1",
+            "participation": "partial",
+            "role": "manager"
+          },
+          {
+            "entityId": "employee",
+            "multiplicity": "N",
+            "participation": "partial",
+            "role": "worker"
+          }
+        ]
+      },
+      {
+        "id": "holds",
+        "name": "holds",
+        "description": "",
+        "participants": [
+          {
+            "entityId": "passport",
+            "multiplicity": "1",
+            "participation": "total",
+            "role": ""
+          },
+          {
+            "entityId": "employee",
+            "multiplicity": "1",
+            "participation": "partial",
+            "role": ""
+          }
+        ]
+      },
+      {
+        "id": "heads",
+        "name": "heads",
+        "description": "",
+        "participants": [
+          {
+            "entityId": "employee",
+            "multiplicity": "1",
+            "participation": "partial",
+            "role": ""
+          },
+          {
+            "entityId": "department",
+            "multiplicity": "1",
+            "participation": "partial",
+            "role": ""
+          }
+        ]
+      },
+      {
+        "id": "sits in",
+        "name": "sits in",
+        "description": "",
+        "participants": [
+          {
+            "entityId": "employee",
+            "multiplicity": "N",
+            "participation": "partial",
+            "role": ""
+          },
+          {
+            "entityId": "room",
+            "multiplicity": "1",
+            "participation": "partial",
+            "role": ""
+          }
+        ]
+      },
+      {
+        "id": "works on",
+        "name": "works on",
+        "description": "",
+        "participants": [
+          {
+            "entityId": "employee",
+            "multiplicity": "N",
+            "participation": "partial",
+            "role": ""
+          },
+          {
+            "entityId": "project",
+            "multiplicity": "N",
+            "participation": "partial",
+            "role": ""
+          }
+        ]
+      }
+    ]
+  },
+  "references": {
+    "room": [
+      [
+        "building_id",
+        "floor_no"
+      ]
+    ],
+    "floor": [
+      [
+        "building_id"
+      ]
+    ],
+    "building": [],
+    "department": [
+      [
+        "employee_id"
+      ]
+    ],
+    "employee": [
+      [
+        "department_id"
+      ],
+      [
+        "advises_id"
+      ],
+      [
+        "manager_id"
+      ],
+      [
+        "building_id",
+        "floor_no",
+        "room_no"
+      ]
+    ],
+    "passport": [
+      [
+        "id"
+      ]
+    ],
+    "project": []
+  }
+}

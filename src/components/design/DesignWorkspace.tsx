@@ -1,19 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, FolderOpen, ListChecks, PenLine, Redo2, TriangleAlert, Undo2, Workflow, X } from 'lucide-react';
+import { Check, Database, FolderOpen, ListChecks, PenLine, Redo2, TriangleAlert, Undo2, Workflow, X } from 'lucide-react';
 import { validateModel, type ValidationRule } from '../../model';
 import { useDesignStore, type SpotPart } from '../../store/designStore';
 import { CanvasView } from './CanvasView';
 import { CheckView } from './CheckView';
 import { FormView } from './FormView';
 import { ProjectsView } from './ProjectsView';
+import { SqlView } from './SqlView';
 import { TextField } from './fields';
 import { isTyping } from './isTyping';
 
-type View = 'form' | 'canvas' | 'check' | 'projects';
+type View = 'form' | 'canvas' | 'sql' | 'check' | 'projects';
 
 const VIEWS = [
   { id: 'form', label: 'Form', Icon: PenLine },
   { id: 'canvas', label: 'Canvas', Icon: Workflow },
+  { id: 'sql', label: 'SQL', Icon: Database },
 ] as const;
 
 /** Where in an item's options each kind of problem is fixed. */
@@ -29,7 +31,7 @@ const PART_TO_FIX: Record<ValidationRule, SpotPart> = {
   'VR-010': 'attributes',
 };
 
-/** Form and canvas are two ways to edit the same Design Model. */
+/** Form and canvas are two ways to edit the same Design Model; SQL is made from it. */
 export function DesignWorkspace() {
   const [view, setView] = useState<View>('form');
   // The card the form opens with, when a problem in the check leads there.
@@ -145,6 +147,12 @@ export function DesignWorkspace() {
           <FormView initialCard={formCard} onOpenCanvas={() => show('canvas')} />
         )}
         {view === 'canvas' && <CanvasView />}
+        {view === 'sql' && (
+          <SqlView
+            mustFix={issues.filter((issue) => issue.severity === 'high').length}
+            onOpenCheck={() => show('check')}
+          />
+        )}
         {view === 'check' && (
           <CheckView
             issues={issues}
