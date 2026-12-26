@@ -20,7 +20,21 @@ type RemovalOperation = Extract<ModelOperation, { cascade?: boolean }>;
 
 export type Notation = 'chen' | 'crow';
 
+/** The part of an item's options where a problem gets fixed. */
+export type SpotPart = 'name' | 'weak' | 'attributes' | 'relationships' | 'mustHave';
+
+export interface Spot {
+  targetId: string;
+  part: SpotPart;
+}
+
+/** As long as the .spot animation in index.css. */
+const SPOT_MS = 1500;
+
 export interface DesignState extends Snapshot {
+  /** What is lit up right now, to show where a problem is. */
+  spot: Spot | null;
+  showSpot: (spot: Spot) => void;
   /** How the canvas draws the design. It never changes the design itself. */
   notation: Notation;
   setNotation: (notation: Notation) => void;
@@ -59,6 +73,8 @@ const opened = (project: Project | null) => ({
 });
 
 export const useDesignStore = create<DesignState>((set, get) => {
+  let spotTimer: ReturnType<typeof setTimeout> | undefined;
+
   /** Every change to a design goes through here, so every change is saved. */
   const change = (next: Partial<DesignState>) => {
     set({ ...next, error: null });
@@ -90,6 +106,12 @@ export const useDesignStore = create<DesignState>((set, get) => {
 
   return {
     ...opened(projects?.loadCurrent() ?? null),
+    spot: null,
+    showSpot: (spot) => {
+      clearTimeout(spotTimer);
+      set({ spot });
+      spotTimer = setTimeout(() => set({ spot: null }), SPOT_MS);
+    },
     notation: 'chen',
     setNotation: (notation) => set({ notation }),
 

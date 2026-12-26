@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ChevronDown, ChevronRight, Trash2 } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
 import { exampleOperations } from '../../model/example';
@@ -6,13 +6,14 @@ import { useDesignStore } from '../../store/designStore';
 import { EntityEditor } from './EntityEditor';
 import { RelationshipEditor } from './RelationshipEditor';
 import { NewRelationship } from './NewRelationship';
+import { Spot } from './Spot';
 import { QuickAdd, TextField } from './fields';
 
 export function FormView({
   initialCard,
   onOpenCanvas,
 }: {
-  /** The entity or relationship to start with open and in view. */
+  /** The entity or relationship to start with open. */
   initialCard: string | null;
   onOpenCanvas: () => void;
 }) {
@@ -20,10 +21,6 @@ export function FormView({
   const run = useDesignStore((state) => state.run);
   const remove = useDesignStore((state) => state.remove);
   const [openId, setOpenId] = useState<string | null>(initialCard);
-
-  useEffect(() => {
-    if (initialCard) document.getElementById(`card-${initialCard}`)?.scrollIntoView();
-  }, [initialCard]);
 
   const toggle = (id: string) => setOpenId(openId === id ? null : id);
   const nameOf = (id: string) =>
@@ -181,7 +178,7 @@ function Card({
   children: ReactNode;
 }) {
   return (
-    <div id={`card-${id}`} className="scroll-mt-4 rounded-2xl border border-slate-200">
+    <div className="rounded-2xl border border-slate-200">
       <div className="flex items-center gap-1 p-2">
         <button
           type="button"
@@ -205,12 +202,14 @@ function Card({
       </div>
       {isOpen && (
         <div className="space-y-4 border-t border-slate-200 p-4">
-          <TextField
-            label={`${what} name`}
-            className="w-full font-semibold"
-            value={name}
-            onSave={onRename}
-          />
+          <Spot id={id} part="name">
+            <TextField
+              label={`${what} name`}
+              className="w-full font-semibold"
+              value={name}
+              onSave={onRename}
+            />
+          </Spot>
           {children}
         </div>
       )}

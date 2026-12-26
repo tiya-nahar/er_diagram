@@ -9,6 +9,7 @@ import {
 import { useDesignStore } from '../../store/designStore';
 import { CheckField, QuickAdd, SelectField, TextField } from './fields';
 import { NewRelationship } from './NewRelationship';
+import { Spot } from './Spot';
 
 const ATTRIBUTE_KINDS: { value: AttributeKind; label: string }[] = [
   { value: 'simple', label: 'Simple' },
@@ -35,7 +36,7 @@ export function EntityEditor({
           Associative entity, made from a many-to-many relationship.
         </p>
       ) : (
-        <div className="space-y-3">
+        <Spot id={entity.id} part="weak" className="space-y-3">
           <CheckField
             checked={entity.kind === 'weak'}
             onChange={(weak) =>
@@ -45,10 +46,10 @@ export function EntityEditor({
             Weak entity (cannot be identified without another entity)
           </CheckField>
           {entity.kind === 'weak' && <OwnerField entity={entity} />}
-        </div>
+        </Spot>
       )}
 
-      <div className="space-y-3">
+      <Spot id={entity.id} part="attributes" className="space-y-3">
         <h4 className="text-sm font-semibold text-slate-900">Attributes</h4>
         {topLevel.map((attribute) => (
           <AttributeRow key={attribute.id} entity={entity} attribute={attribute} />
@@ -58,7 +59,7 @@ export function EntityEditor({
           button="Add"
           onAdd={(name) => run({ type: 'addAttribute', entityId: entity.id, name })}
         />
-      </div>
+      </Spot>
 
       <Connections entity={entity} onOpen={onOpenRelationship} />
     </div>
@@ -79,7 +80,7 @@ function Connections({
   );
 
   return (
-    <div className="space-y-3">
+    <Spot id={entity.id} part="relationships" className="space-y-3">
       <h4 className="text-sm font-semibold text-slate-900">Relationships</h4>
       {connected.map(({ id, name, participants: [a, b] }) => (
         <button
@@ -106,7 +107,7 @@ function Connections({
           Add another entity to connect {entity.name} with it.
         </p>
       )}
-    </div>
+    </Spot>
   );
 }
 
@@ -192,7 +193,10 @@ export function AttributeRow({
   const canBeKey = attribute.kind === 'simple' || attribute.kind === 'composite';
 
   return (
-    <div className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+    <Spot
+      id={attribute.id}
+      className="space-y-2 rounded-2xl border border-slate-200 bg-slate-50 p-3"
+    >
       <div className="flex gap-2">
         <TextField
           label="Attribute name"
@@ -272,6 +276,6 @@ export function AttributeRow({
           />
         </div>
       )}
-    </div>
+    </Spot>
   );
 }

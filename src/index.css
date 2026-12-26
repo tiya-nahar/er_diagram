@@ -34,3 +34,28 @@ textarea {
 ::selection {
   background: rgba(245, 158, 11, 0.24);
 }
+
+/* Shows where a problem from the design check is. Lasts as long as SPOT_MS. */
+.spot {
+  border-radius: 1rem;
+  animation: spot 1.5s ease-out;
+}
+
+.spot-shape {
+  animation: spot-shape 1.5s ease-out;
+}
+
+@keyframes spot {
+  0%,
+  60% {
+    background-color: #fef3c7;
+    box-shadow: 0 0 0 8px #fef3c7, 0 0 0 10px #f59e0b;
+  }
+}
+
+@keyframes spot-shape {
+  0%,
+  60% {
+    filter: drop-shadow(0 0 10px #f59e0b) drop-shadow(0 0 4px #f59e0b);
+  }
+}

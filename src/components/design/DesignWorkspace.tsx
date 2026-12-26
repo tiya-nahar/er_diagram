@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Check, FolderOpen, ListChecks, PenLine, Redo2, TriangleAlert, Undo2, Workflow, X } from 'lucide-react';
-import { validateModel } from '../../model';
-import { useDesignStore } from '../../store/designStore';
+import { validateModel, type ValidationRule } from '../../model';
+import { useDesignStore, type SpotPart } from '../../store/designStore';
 import { CanvasView } from './CanvasView';
 import { CheckView } from './CheckView';
 import { FormView } from './FormView';
@@ -15,6 +15,19 @@ const VIEWS = [
   { id: 'form', label: 'Form', Icon: PenLine },
   { id: 'canvas', label: 'Canvas', Icon: Workflow },
 ] as const;
+
+/** Where in an item's options each kind of problem is fixed. */
+const PART_TO_FIX: Record<ValidationRule, SpotPart> = {
+  'VR-001': 'attributes',
+  'VR-002': 'name',
+  'VR-003': 'relationships',
+  'VR-004': 'mustHave',
+  'VR-005': 'weak',
+  'VR-007': 'mustHave',
+  'VR-008': 'name',
+  'VR-009': 'attributes',
+  'VR-010': 'attributes',
+};
 
 /** Form and canvas are two ways to edit the same Design Model. */
 export function DesignWorkspace() {
@@ -33,7 +46,7 @@ export function DesignWorkspace() {
   const error = useDesignStore((state) => state.error);
   const canUndo = useDesignStore((state) => state.past.length > 0);
   const canRedo = useDesignStore((state) => state.future.length > 0);
-  const { run, select, undo, redo, dismissError } = useDesignStore.getState();
+  const { run, select, showSpot, undo, redo, dismissError } = useDesignStore.getState();
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -135,10 +148,14 @@ export function DesignWorkspace() {
         {view === 'check' && (
           <CheckView
             issues={issues}
-            onOpenForm={(card) => show('form', card)}
-            onOpenCanvas={(id) => {
-              select(id);
-              show('canvas');
+            onOpen={(where, { rule, targetId }) => {
+              if (where === 'canvas') select(targetId);
+              // In the form, an attribute is found inside its entity's card.
+              const owner = model.entities.find((e) =>
+                e.attributes.some((a) => a.id === targetId)
+              );
+              show(where, owner?.id ?? targetId);
+              showSpot({ targetId, part: PART_TO_FIX[rule] });
             }}
           />
         )}

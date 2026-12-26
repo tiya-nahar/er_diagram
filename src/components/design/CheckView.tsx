@@ -1,5 +1,5 @@
 import { CircleCheck } from 'lucide-react';
-import type { DesignModel, Severity, ValidationIssue } from '../../model';
+import type { Severity, ValidationIssue } from '../../model';
 import { useDesignStore } from '../../store/designStore';
 
 const GROUPS: { severity: Severity; title: string; hint: string; dot: string }[] = [
@@ -26,15 +26,12 @@ const GROUPS: { severity: Severity; title: string; hint: string; dot: string }[]
 /** Lists what is wrong with the design. Fixing happens in the form or canvas. */
 export function CheckView({
   issues,
-  onOpenForm,
-  onOpenCanvas,
+  onOpen,
 }: {
   issues: ValidationIssue[];
-  /** Receives the form card to open. */
-  onOpenForm: (cardId: string) => void;
-  onOpenCanvas: (targetId: string) => void;
+  onOpen: (where: 'form' | 'canvas', issue: ValidationIssue) => void;
 }) {
-  const model = useDesignStore((state) => state.model);
+  const isEmpty = useDesignStore((state) => state.model.entities.length === 0);
 
   return (
     <div className="h-full overflow-y-auto">
@@ -47,7 +44,7 @@ export function CheckView({
         </div>
 
         {issues.length === 0 &&
-          (model.entities.length === 0 ? (
+          (isEmpty ? (
             <p className="text-sm text-slate-500">
               There is nothing to check yet. Add an entity first.
             </p>
@@ -77,10 +74,10 @@ export function CheckView({
                       <p className="mt-0.5 break-words text-sm text-slate-600">{issue.fix}</p>
                     </div>
                     <div className="flex gap-2">
-                      <OpenButton onClick={() => onOpenForm(cardOf(model, issue.targetId))}>
+                      <OpenButton onClick={() => onOpen('form', issue)}>
                         Open in form
                       </OpenButton>
-                      <OpenButton onClick={() => onOpenCanvas(issue.targetId)}>
+                      <OpenButton onClick={() => onOpen('canvas', issue)}>
                         Open in canvas
                       </OpenButton>
                     </div>
@@ -94,10 +91,6 @@ export function CheckView({
     </div>
   );
 }
-
-/** In the form, an attribute is found inside its entity's card. */
-const cardOf = (model: DesignModel, targetId: string) =>
-  model.entities.find((e) => e.attributes.some((a) => a.id === targetId))?.id ?? targetId;
 
 function OpenButton({ onClick, children }: { onClick: () => void; children: string }) {
   return (

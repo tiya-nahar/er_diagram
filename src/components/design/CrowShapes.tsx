@@ -12,6 +12,7 @@ import { CenterHandle, ConnectDots } from './handles';
 
 export function CrowNodeView({ data, selected }: NodeProps<CrowNode>) {
   const selectedId = useDesignStore((state) => state.selectedId);
+  const litId = useDesignStore((state) => state.spot?.targetId);
   const select = useDesignStore((state) => state.select);
   const { label, kind, rows, width, height } = data;
 
@@ -49,7 +50,7 @@ export function CrowNodeView({ data, selected }: NodeProps<CrowNode>) {
             }}
             className={`flex items-center gap-2 px-2 text-sm ${
               selectedId === row.selectId ? 'bg-amber-100' : 'hover:bg-slate-50'
-            }`}
+            } ${litId === row.id ? 'spot-shape' : ''}`}
           >
             <span className="w-11 shrink-0 text-xs font-semibold text-blue-700">{row.marker}</span>
             <span

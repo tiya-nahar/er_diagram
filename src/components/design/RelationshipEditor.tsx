@@ -4,6 +4,7 @@ import type {
 } from '../../model';
 import { useDesignStore } from '../../store/designStore';
 import { CheckField, SelectField, TextField } from './fields';
+import { Spot } from './Spot';
 import { relationshipTypes } from './relationshipTypes';
 
 /** Used by both the form and the canvas side panel. */
@@ -64,7 +65,7 @@ export function RelationshipEditor({
         options={relationshipTypes(nameOf(0), nameOf(1))}
       />
 
-      <div className="space-y-2">
+      <Spot id={relationshipId} part="mustHave" className="space-y-2">
         {([0, 1] as const).map((side) => (
           <CheckField
             key={side}
@@ -81,7 +82,7 @@ export function RelationshipEditor({
             Every {nameOf(side)} must have a {nameOf(side === 0 ? 1 : 0)}
           </CheckField>
         ))}
-      </div>
+      </Spot>
 
       {type === 'N:N' && (
         <div className="rounded-2xl bg-slate-50 p-3 text-sm text-slate-600">

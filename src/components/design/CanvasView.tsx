@@ -27,6 +27,7 @@ import type { DesignModel } from '../../model';
 import { useDesignStore, type Notation } from '../../store/designStore';
 import { ChenEdgeView, ChenNodeView } from './ChenShapes';
 import { CrowEdgeView, CrowNodeView } from './CrowShapes';
+import { Spot } from './Spot';
 import { AttributeRow, EntityEditor } from './EntityEditor';
 import { RelationshipEditor } from './RelationshipEditor';
 import { TextField } from './fields';
@@ -78,6 +79,7 @@ function Diagram() {
   const positions = useDesignStore((state) => state.positions);
   const selectedId = useDesignStore((state) => state.selectedId);
   const notation = useDesignStore((state) => state.notation);
+  const litId = useDesignStore((state) => state.spot?.targetId);
   const { run, select, setPositions, setNotation, removeSelected } =
     useDesignStore.getState();
   const { fitView } = useReactFlow();
@@ -96,6 +98,7 @@ function Diagram() {
         type: notation,
         data: node,
         selected: node.id === selectedId,
+        className: node.id === litId ? 'spot-shape' : undefined,
         // Known sizes let the view fit new shapes before they are measured.
         width: node.width,
         height: node.height,
@@ -104,7 +107,7 @@ function Diagram() {
           y: node.center.y - node.height / 2,
         },
       })),
-    [diagram, notation, selectedId]
+    [diagram, notation, selectedId, litId]
   );
   const edges = useMemo(
     () =>
@@ -116,8 +119,9 @@ function Diagram() {
         sourceHandle: 'center',
         targetHandle: 'center',
         data: edge,
+        className: edge.id === litId ? 'spot-shape' : undefined,
       })),
-    [diagram, notation]
+    [diagram, notation, litId]
   );
 
   useEffect(() => {
@@ -316,14 +320,16 @@ function SidePanel() {
             what="Entity"
             onDelete={() => remove({ type: 'deleteEntity', entityId: entity.id })}
           />
-          <TextField
-            label="Entity name"
-            className="w-full font-semibold"
-            value={entity.name}
-            onSave={(name) =>
-              run({ type: 'updateEntity', entityId: entity.id, name })
-            }
-          />
+          <Spot id={entity.id} part="name">
+            <TextField
+              label="Entity name"
+              className="w-full font-semibold"
+              value={entity.name}
+              onSave={(name) =>
+                run({ type: 'updateEntity', entityId: entity.id, name })
+              }
+            />
+          </Spot>
           <EntityEditor entity={entity} onOpenRelationship={select} />
         </div>
       )}
@@ -348,18 +354,20 @@ function SidePanel() {
               remove({ type: 'deleteRelationship', relationshipId: relationship.id })
             }
           />
-          <TextField
-            label="Relationship name"
-            className="w-full font-semibold"
-            value={relationship.name}
-            onSave={(name) =>
-              run({
-                type: 'updateRelationship',
-                relationshipId: relationship.id,
-                name,
-              })
-            }
-          />
+          <Spot id={relationship.id} part="name">
+            <TextField
+              label="Relationship name"
+              className="w-full font-semibold"
+              value={relationship.name}
+              onSave={(name) =>
+                run({
+                  type: 'updateRelationship',
+                  relationshipId: relationship.id,
+                  name,
+                })
+              }
+            />
+          </Spot>
           <RelationshipEditor relationship={relationship} />
         </div>
       )}
