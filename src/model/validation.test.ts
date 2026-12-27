@@ -109,6 +109,17 @@ describe('validateModel', () => {
     expect(circle('total')).toEqual(['VR-007:ca']);
   });
 
+  it('accepts an associative entity that its links identify', () => {
+    const grade: ModelOperation[] = [
+      ...table('a'), ...table('b'),
+      { type: 'createEntity', id: 'e', name: 'Enrolment', associative: true },
+      { type: 'addAttribute', id: 'g', entityId: 'e', name: 'Grade' },
+      oneToMany('ae', 'a', 'e', 'total'),
+    ];
+    expect(check(...grade, oneToMany('be', 'b', 'e', 'total'))).toEqual([]);
+    expect(check(...grade, oneToMany('be', 'b', 'e'))).toEqual(['VR-001:e']);
+  });
+
   it('suggests clearer names and parts for composite attributes', () => {
     expect(
       check(

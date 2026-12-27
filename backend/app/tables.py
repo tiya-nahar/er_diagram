@@ -65,6 +65,24 @@ def find_holder(
     return second, first
 
 
+def is_identifying(relationship: Relationship, entity: Entity) -> bool:
+    """
+    Whether the key of the other side is part of this entity's key: always for the
+    owner of a weak entity, and for every required link of an associative entity
+    without a primary key of its own. Same rule as src/model/identifier.ts.
+    """
+    if entity.owning_relationship_id == relationship.id:
+        return True
+    if entity.kind != "associative" or any(key.role == "primary" for key in entity.keys):
+        return False
+    first, second = relationship.participants
+    return any(
+        own.entity_id == entity.id != other.entity_id
+        and (own.multiplicity, own.participation, other.multiplicity) == ("N", "total", "1")
+        for own, other in ((first, second), (second, first))
+    )
+
+
 class _Builder:
     def __init__(self, design: Design) -> None:
         self.design = design
@@ -201,19 +219,19 @@ class _Builder:
             target = self.entities[target_side.entity_id]
             if any(fk.target_entity_id == target.id for fk in entity.foreign_keys):
                 continue
-            if target.kind == "weak":
+            if target.kind != "strong":
                 self.add_references(target)
             target_table = self.tables[target.id]
             if not target_table.primary_key:
                 self.note_left_out(relationship.name, target_table)
                 continue
 
-            identifying = relationship.id == entity.owning_relationship_id
+            identifying = is_identifying(relationship, entity)
             columns = []
             for key_column in target_table.key_columns():
                 label = snake_case(target_side.role or target.name)
                 options = [
-                    *([] if target_side.role else [key_column.name]),
+                    *([] if target_side.role or key_column.name == "id" else [key_column.name]),
                     f"{label}_{key_column.name}",
                     f"{snake_case(relationship.name)}_{key_column.name}",
                 ]
@@ -232,9 +250,12 @@ class _Builder:
                 table.unique.append(names)
             if identifying:
                 table.columns[:0] = columns
-                partial = next((k for k in entity.keys if k.role == "partial"), None)
-                own = self.columns_of_key(partial) if partial else []
-                table.primary_key = names + own if own else []
+                if entity.kind == "associative":
+                    table.primary_key += names
+                else:
+                    partial = next((k for k in entity.keys if k.role == "partial"), None)
+                    own = self.columns_of_key(partial) if partial else []
+                    table.primary_key = names + own if own else []
             else:
                 table.columns += columns
 

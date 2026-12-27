@@ -2,6 +2,7 @@ import dagre from 'dagre';
 import {
   deriveReferences,
   identifierOf,
+  isIdentifying,
   type DesignModel,
   type ModelEntity,
   type ModelRelationship,
@@ -45,7 +46,7 @@ export interface CrowEdge {
   target: string;
   label: string;
   ends: [CrowEnd, CrowEnd];
-  /** Solid when it identifies a weak entity, otherwise dashed. */
+  /** Solid when it is part of an entity's key, otherwise dashed. */
   identifying: boolean;
   /** Keeps lines that run side by side from sharing a bend. */
   lane: number;
@@ -238,8 +239,6 @@ export const buildCrowDiagram = (
     return { point, lane: (index - (all.length - 1) / 2) * LANE_GAP };
   };
 
-  const owning = new Set(model.entities.map((e) => e.owningRelationshipId));
-
   const edges = model.relationships.map((relationship, i): CrowEdge => {
     const { participants } = relationship;
     const placed = ([0, 1] as const).map((end) =>
@@ -259,7 +258,7 @@ export const buildCrowDiagram = (
       target: participants[1].entityId,
       label: labelOf(relationship),
       ends: [makeEnd(0), makeEnd(1)],
-      identifying: owning.has(relationship.id),
+      identifying: model.entities.some((e) => isIdentifying(relationship, e)),
       lane: placed[0].lane,
     };
   });

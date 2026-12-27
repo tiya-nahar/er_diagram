@@ -1,7 +1,7 @@
 # ER Genie backend
 
-A FastAPI service that turns a design into PostgreSQL. The frontend sends the
-design to it when you open the **SQL** page.
+A FastAPI service that turns a design into PostgreSQL (the **SQL** page) and SQL
+back into a design (**My designs**, then **Import from SQL**).
 
 ## Run it (Windows)
 
@@ -39,6 +39,16 @@ On macOS or Linux, use `.venv/bin/python` instead of `.venv\Scripts\python`.
 | `app/naming.py` | Turns names such as `Student ID` into `student_id` |
 | `app/postgres.py` | Orders the tables and writes the SQL |
 | `app/main.py` | The API |
+
+## How SQL becomes a design
+
+| File | What it does |
+| --- | --- |
+| `app/sql_reader.py` | Reads `CREATE TABLE` commands into tables, using sqlglot |
+| `app/import_design.py` | Decides what each table stands for and proposes a design |
+
+The answer is a list of changes. The frontend shows them and applies them only
+when the user accepts. The SQL is never run.
 
 Foreign keys follow the same rules as the diagram (`src/model/references.ts`).
 Both sides are tested with `tests/shared_design.json`; change them together.

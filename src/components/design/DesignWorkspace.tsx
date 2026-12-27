@@ -5,12 +5,13 @@ import { useDesignStore, type SpotPart } from '../../store/designStore';
 import { CanvasView } from './CanvasView';
 import { CheckView } from './CheckView';
 import { FormView } from './FormView';
+import { ImportView } from './ImportView';
 import { ProjectsView } from './ProjectsView';
 import { SqlView } from './SqlView';
 import { TextField } from './fields';
 import { isTyping } from './isTyping';
 
-type View = 'form' | 'canvas' | 'sql' | 'check' | 'projects';
+type View = 'form' | 'canvas' | 'sql' | 'check' | 'projects' | 'import';
 
 const VIEWS = [
   { id: 'form', label: 'Form', Icon: PenLine },
@@ -130,7 +131,9 @@ export function DesignWorkspace() {
               </span>
             )}
           </HeaderButton>
-          <HeaderButton isOpen={view === 'projects'} onClick={() => show('projects')}>
+          <HeaderButton
+            isOpen={view === 'projects' || view === 'import'}
+            onClick={() => show('projects')}>
             <FolderOpen size={16} /> My designs
           </HeaderButton>
           <HistoryButton label="Undo" onClick={undo} disabled={!canUndo}>
@@ -167,7 +170,12 @@ export function DesignWorkspace() {
             }}
           />
         )}
-        {view === 'projects' && <ProjectsView onOpen={() => show('form')} />}
+        {view === 'projects' && (
+          <ProjectsView onOpen={() => show('form')} onImport={() => show('import')} />
+        )}
+        {view === 'import' && (
+          <ImportView onBack={() => show('projects')} onCreated={() => show('canvas')} />
+        )}
       </main>
 
       {error && (

@@ -32,6 +32,12 @@ _TYPES: dict[str, tuple[str, tuple[int, ...]]] = {
     "nchar": ("CHAR", (10_485_760,)),
     "tinyint": ("SMALLINT", ()),
     "mediumint": ("INTEGER", ()),
+    # MySQL's unsigned numbers, as the SQL reader names them.
+    "utinyint": ("SMALLINT", ()),
+    "usmallint": ("INTEGER", ()),
+    "umediumint": ("INTEGER", ()),
+    "uint": ("BIGINT", ()),
+    "ubigint": ("NUMERIC", (1000, 1000)),
     "number": ("NUMERIC", (1000, 1000)),
     "double": ("DOUBLE PRECISION", ()),
     "datetime": ("TIMESTAMP", (6,)),

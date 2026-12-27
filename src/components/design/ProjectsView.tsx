@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Copy, Trash2 } from 'lucide-react';
+import { Copy, FileInput, Trash2 } from 'lucide-react';
 import { createDesignModel } from '../../model';
 import { useDesignStore } from '../../store/designStore';
 import { projects, type Project } from '../../store/projects';
@@ -7,7 +7,13 @@ import { QuickAdd } from './fields';
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-export function ProjectsView({ onOpen }: { onOpen: () => void }) {
+export function ProjectsView({
+  onOpen,
+  onImport,
+}: {
+  onOpen: () => void;
+  onImport: () => void;
+}) {
   const currentId = useDesignStore((state) => state.model.id);
   const { openProject, startNew } = useDesignStore.getState();
   const [saved, setSaved] = useState<Project[]>(() => projects?.list() ?? []);
@@ -34,6 +40,14 @@ export function ProjectsView({ onOpen }: { onOpen: () => void }) {
             return true;
           }}
         />
+
+        <button
+          type="button"
+          onClick={onImport}
+          className="flex items-center gap-2 text-sm font-semibold underline decoration-amber-400 decoration-2 underline-offset-4"
+        >
+          <FileInput size={16} /> Import from SQL
+        </button>
 
         {problem && (
           <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">

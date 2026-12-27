@@ -29,6 +29,7 @@ export type ModelOperation =
       name: string;
       description?: string;
       weak?: boolean;
+      associative?: boolean;
     }
   | { type: 'updateEntity'; entityId: string; name?: string; description?: string }
   | { type: 'deleteEntity'; entityId: string; cascade?: boolean }
@@ -421,11 +422,14 @@ const mutate = (model: DesignModel, op: ModelOperation): void => {
       return;
 
     case 'createEntity':
+      if (op.weak && op.associative) {
+        fail('INVALID_WEAK_ENTITY', 'An entity cannot be both weak and associative.');
+      }
       model.entities.push(
         newEntity(
           claimId(model, op.id),
           uniqueEntityName(model, op.name),
-          op.weak ? 'weak' : 'strong',
+          op.weak ? 'weak' : op.associative ? 'associative' : 'strong',
           op.description
         )
       );

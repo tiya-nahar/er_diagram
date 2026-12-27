@@ -199,6 +199,26 @@
         ],
         "foreignKeys": [],
         "owningRelationshipId": null
+      },
+      {
+        "id": "assignment",
+        "name": "Assignment",
+        "description": "",
+        "kind": "associative",
+        "attributes": [
+          {
+            "id": "hours",
+            "name": "Hours",
+            "description": "",
+            "kind": "simple",
+            "dataType": "INT",
+            "nullable": true,
+            "parentId": null
+          }
+        ],
+        "keys": [],
+        "foreignKeys": [],
+        "owningRelationshipId": null
       }
     ],
     "relationships": [
@@ -372,6 +392,44 @@
             "role": ""
           }
         ]
+      },
+      {
+        "id": "employee assigned",
+        "name": "employee assigned",
+        "description": "",
+        "participants": [
+          {
+            "entityId": "employee",
+            "multiplicity": "1",
+            "participation": "partial",
+            "role": ""
+          },
+          {
+            "entityId": "assignment",
+            "multiplicity": "N",
+            "participation": "total",
+            "role": ""
+          }
+        ]
+      },
+      {
+        "id": "project assigned",
+        "name": "project assigned",
+        "description": "",
+        "participants": [
+          {
+            "entityId": "project",
+            "multiplicity": "1",
+            "participation": "partial",
+            "role": ""
+          },
+          {
+            "entityId": "assignment",
+            "multiplicity": "N",
+            "participation": "total",
+            "role": ""
+          }
+        ]
       }
     ]
   },
@@ -411,9 +469,17 @@
     ],
     "passport": [
       [
-        "id"
+        "employee_id"
       ]
     ],
-    "project": []
+    "project": [],
+    "assignment": [
+      [
+        "employee_id"
+      ],
+      [
+        "project_id"
+      ]
+    ]
   }
 }

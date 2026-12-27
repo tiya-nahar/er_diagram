@@ -1,9 +1,34 @@
 import type { ModelOperation } from './operations';
-import type { ModelEntity, ModelKey } from './types';
+import type { ModelEntity, ModelKey, ModelRelationship } from './types';
 
 /** The key that identifies an entity: partial for weak entities, else primary. */
 export const identifierOf = (entity: ModelEntity): ModelKey | undefined =>
   entity.keys.find((key) => key.role === 'primary' || key.role === 'partial');
+
+/**
+ * Whether the key of the other side is part of this entity's key: always for the
+ * owner of a weak entity, and for every required link of an associative entity
+ * without a primary key of its own. The SQL export has the same rule.
+ */
+export const isIdentifying = (
+  relationship: ModelRelationship,
+  entity: ModelEntity
+): boolean => {
+  if (entity.owningRelationshipId === relationship.id) return true;
+  if (entity.kind !== 'associative' || identifierOf(entity)) return false;
+  const [first, second] = relationship.participants;
+  return [
+    [first, second],
+    [second, first],
+  ].some(
+    ([own, other]) =>
+      own.entityId === entity.id &&
+      other.entityId !== entity.id &&
+      own.multiplicity === 'N' &&
+      own.participation === 'total' &&
+      other.multiplicity === '1'
+  );
+};
 
 /** The operations behind ticking or unticking an attribute's "Key" box. */
 export const toggleIdentifier = (

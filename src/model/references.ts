@@ -1,4 +1,4 @@
-import { identifierOf } from './identifier';
+import { identifierOf, isIdentifying } from './identifier';
 import type { DesignModel, ModelAttribute, ModelEntity } from './types';
 
 /** A column an entity needs in order to point at another entity. */
@@ -12,7 +12,7 @@ export interface ReferenceColumn {
 export interface Reference {
   relationshipId: string;
   targetEntityId: string;
-  /** True for a weak entity's owner, whose key becomes part of its own. */
+  /** True when the key it copies becomes part of the entity's own key. */
   identifying: boolean;
   required: boolean;
   columns: ReferenceColumn[];
@@ -65,10 +65,13 @@ export const deriveReferences = (model: DesignModel): Map<string, Reference[]> =
       .filter((a): a is ModelAttribute => a !== undefined)
       .flatMap((a) => leavesOf(entity, a))
       .map((a) => ({ name: a.name, dataType: a.dataType, attributeId: a.id }));
-    if (entity.kind !== 'weak') return own;
+    if (entity.kind === 'strong') return own;
 
-    const owner = referencesOf(entity).find((r) => r.identifying);
-    return owner && own.length > 0 ? [...owner.columns, ...own] : [];
+    const borrowed = referencesOf(entity)
+      .filter((r) => r.identifying)
+      .flatMap((r) => r.columns);
+    if (entity.kind === 'associative') return own.length > 0 ? own : borrowed;
+    return borrowed.length > 0 && own.length > 0 ? [...borrowed, ...own] : [];
   };
 
   const referencesOf = (entity: ModelEntity): Reference[] => {
@@ -77,8 +80,7 @@ export const deriveReferences = (model: DesignModel): Map<string, Reference[]> =
 
     const taken = new Set(entity.attributes.map((a) => a.name.toLowerCase()));
     const references: Reference[] = [];
-    // Set early: two entities that point at each other must not loop. Only a
-    // weak entity looks at its own references, and owners cannot form a circle.
+    // Set early, because entities that point at each other must not loop.
     result.set(entity.id, references);
 
     targetsOf(entity)
@@ -98,7 +100,8 @@ export const deriveReferences = (model: DesignModel): Map<string, Reference[]> =
 
         const columns = identityOf(targetEntity).map((column) => {
           const options = [
-            ...(target.role ? [] : [column.name]),
+            // "ID" alone would not say whose it is.
+            ...(target.role || /^id$/i.test(column.name) ? [] : [column.name]),
             `${target.role || targetEntity.name} ${column.name}`,
             `${relationship.name} ${column.name}`,
           ];
@@ -115,7 +118,7 @@ export const deriveReferences = (model: DesignModel): Map<string, Reference[]> =
         references.push({
           relationshipId: relationship.id,
           targetEntityId: targetEntity.id,
-          identifying: relationship.id === entity.owningRelationshipId,
+          identifying: isIdentifying(relationship, entity),
           required: holder.participation === 'total',
           columns,
         });

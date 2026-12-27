@@ -1,27 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Download, TriangleAlert } from 'lucide-react';
-import type { DesignModel } from '../../model';
+import { postJson, type ApiResult } from '../../api';
 import { useDesignStore } from '../../store/designStore';
+import { ServerOffline } from './ServerOffline';
 
 interface SqlExport {
   sql: string;
   notes: string[];
 }
-
-type Result = SqlExport | 'offline' | 'refused';
-
-const requestSql = async (model: DesignModel, signal: AbortSignal): Promise<Result> => {
-  const response = await fetch('/api/sql/export', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(model),
-    signal,
-  });
-  if (response.status === 422) return 'refused';
-  // Without the Python server, the answer is an error or a web page.
-  if (!response.ok) return 'offline';
-  return response.json();
-};
 
 /** Shows the design as PostgreSQL, written by the Python backend. */
 export function SqlView({
@@ -33,19 +19,17 @@ export function SqlView({
   onOpenCheck: () => void;
 }) {
   const model = useDesignStore((state) => state.model);
-  const [result, setResult] = useState<Result | null>(null);
+  const [result, setResult] = useState<ApiResult<SqlExport> | null>(null);
   const [attempt, setAttempt] = useState(0);
   const isEmpty = model.entities.length === 0;
 
   useEffect(() => {
     if (isEmpty) return;
     const request = new AbortController();
-    requestSql(model, request.signal)
-      .catch((): Result => 'offline')
-      .then((next) => {
-        // A newer design has already been sent, so this answer is out of date.
-        if (!request.signal.aborted) setResult(next);
-      });
+    void postJson<SqlExport>('/sql/export', model, request.signal).then((next) => {
+      // A newer design has already been sent, so this answer is out of date.
+      if (!request.signal.aborted) setResult(next);
+    });
     return () => request.abort();
   }, [model, isEmpty, attempt]);
 
@@ -78,29 +62,16 @@ export function SqlView({
               </p>
             )}
             {result === null && <p className="text-sm text-slate-500">Writing the SQL…</p>}
-            {result === 'offline' && (
-              <div role="alert" className="space-y-3 rounded-2xl bg-slate-50 p-4 text-sm text-slate-700">
-                <p className="font-semibold text-slate-900">The Python server is not answering.</p>
-                <p>Start it in a second terminal, from the backend folder:</p>
-                <pre className="overflow-x-auto rounded-xl bg-slate-900 p-3 text-slate-100">
-                  .venv\Scripts\python -m uvicorn app.main:app --reload
-                </pre>
-                <button
-                  type="button"
-                  onClick={() => setAttempt((count) => count + 1)}
-                  className="rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white transition hover:bg-slate-700"
-                >
-                  Try again
-                </button>
-              </div>
+            {result?.status === 'offline' && (
+              <ServerOffline onRetry={() => setAttempt((count) => count + 1)} />
             )}
-            {result === 'refused' && (
+            {result?.status === 'refused' && (
               <p role="alert" className="rounded-2xl bg-red-50 p-4 text-sm text-red-900">
                 The server could not read this design. Undo your last change and try again.
               </p>
             )}
-            {result !== null && typeof result === 'object' && (
-              <SqlResult result={result} fileName={fileNameOf(model.name)} />
+            {result?.status === 'ok' && (
+              <SqlResult result={result.data} fileName={fileNameOf(model.name)} />
             )}
           </>
         )}

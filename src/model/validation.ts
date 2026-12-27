@@ -1,3 +1,4 @@
+import { isIdentifying } from './identifier';
 import { deriveReferences } from './references';
 import type { DesignModel, ModelEntity } from './types';
 
@@ -108,7 +109,11 @@ export const validateModel = (model: DesignModel): ValidationIssue[] => {
           'Tick "Partial key" on the attribute that tells apart the ones with the same owner.'
         );
       }
-    } else if (!entity.keys.some((key) => key.role === 'primary')) {
+    } else if (
+      !entity.keys.some((key) => key.role === 'primary') &&
+      // An associative entity is identified by the entities it connects.
+      model.relationships.filter((r) => isIdentifying(r, entity)).length < 2
+    ) {
       report(
         'VR-001', id,
         `"${name}" has no primary key.`,
