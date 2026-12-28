@@ -1,5 +1,6 @@
 """The database tables and how a request gets a connection."""
 
+import logging
 import time
 from collections.abc import Iterator
 from datetime import date, datetime
@@ -18,6 +19,8 @@ from app.settings import get_settings
 # Supabase offers everything in the "public" schema over the internet, so the
 # tables live in one of their own that only this backend can reach.
 SCHEMA = "er_genie"
+
+log = logging.getLogger("uvicorn.error")
 
 
 class Table(DeclarativeBase):
@@ -96,6 +99,7 @@ _failed_at = float("-inf")
 def open_database() -> Iterator[Session]:
     """Gives a request its own session and always closes it."""
     if not get_settings().database_url:
+        log.warning("DATABASE_URL is not set, so there are no accounts.")
         raise HTTPException(503, "Accounts are not available right now.")
     global _failed_at
     if time.monotonic() - _failed_at < WAIT_AFTER_FAILURE:
@@ -104,6 +108,8 @@ def open_database() -> Iterator[Session]:
         engine = get_engine()
     except OperationalError as error:
         _failed_at = time.monotonic()
+        # The last line has the reason, and never the password.
+        log.warning("No connection to the database: %s", str(error.orig).strip().split("\n")[-1])
         # The original message can contain the address, so it is not passed on.
         raise HTTPException(503, "Accounts are not available right now.") from error
     # The database is far away, so do not read everything again after each save.
