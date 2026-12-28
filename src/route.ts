@@ -7,6 +7,7 @@ export const PAGES = {
   '/examples': 'Examples | ER Genie',
   '/import': 'Import SQL | ER Genie',
   '/design': 'Design | ER Genie',
+  '/login': 'Log in | ER Genie',
 } as const;
 
 export type Route = keyof typeof PAGES;
@@ -24,8 +25,11 @@ const subscribe = (onChange: () => void) => {
 
 export const useRoute = () => useSyncExternalStore(subscribe, current);
 
+/** The page that led to this one, if it was one of ours. */
+export const cameFrom = (): Route | undefined => window.history.state?.from;
+
 export const go = (route: Route) => {
-  window.history.pushState(null, '', route);
+  window.history.pushState({ from: current() }, '', route);
   // The browser announces only Back and Forward by itself.
   window.dispatchEvent(new PopStateEvent('popstate'));
   window.scrollTo(0, 0);

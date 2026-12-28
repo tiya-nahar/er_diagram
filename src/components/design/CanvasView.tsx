@@ -26,6 +26,7 @@ import {
 import { drawDiagram } from '../../diagram/exportImage';
 import { downloadFile, fileNameOf } from '../../download';
 import type { DesignModel } from '../../model';
+import { useAssistantStore } from '../../store/assistant';
 import { useDesignStore, type Notation } from '../../store/designStore';
 import { ChenEdgeView, ChenNodeView } from './ChenShapes';
 import { CrowEdgeView, CrowNodeView } from './CrowShapes';
@@ -66,12 +67,20 @@ const buildDiagram = (
 };
 
 export function CanvasView() {
+  // Next to the assistant, the options only take space once there is something in them.
+  const showPanel = useAssistantStore((state) => !state.isOpen);
+  const hasSelection = useDesignStore((state) => state.selectedId !== null);
+  const isPanelOpen = showPanel || hasSelection;
   return (
-    <div className="grid h-full grid-cols-[minmax(0,1fr)_22rem] gap-4">
+    <div
+      className={`grid h-full gap-4 ${
+        isPanelOpen ? 'grid-cols-[minmax(0,1fr)_22rem]' : 'grid-cols-[minmax(0,1fr)]'
+      }`}
+    >
       <ReactFlowProvider>
         <Diagram />
       </ReactFlowProvider>
-      <SidePanel />
+      {isPanelOpen && <SidePanel />}
     </div>
   );
 }
@@ -152,9 +161,15 @@ function Diagram() {
   // An effect, because the view can only fit shapes React Flow already has.
   const [arrangeCount, setArrangeCount] = useState(0);
   const shapeCount = model.entities.length + model.relationships.length;
+  const isAssistantOpen = useAssistantStore((state) => state.isOpen);
   useEffect(() => {
-    fitView({ padding: 0.15, maxZoom: 1.2, duration: 300 });
-  }, [shapeCount, arrangeCount, notation, fitView]);
+    // The assistant changes the width, which React Flow notices a moment later.
+    const timer = setTimeout(
+      () => fitView({ padding: 0.15, maxZoom: 1.2, duration: 300 }),
+      50
+    );
+    return () => clearTimeout(timer);
+  }, [shapeCount, arrangeCount, notation, isAssistantOpen, fitView]);
 
   const [download, setDownload] = useState<'ready' | 'busy' | 'failed'>('ready');
 
@@ -218,51 +233,53 @@ function Diagram() {
         }
       }}
     >
-      <div className="absolute left-4 top-4 z-10 flex flex-wrap gap-2">
-        <CanvasButton onClick={addEntity}>
-          <Plus size={16} /> Add entity
-        </CanvasButton>
-        <CanvasButton
-          onClick={() => {
-            setPositions(clearPositions(positions, notation));
-            setArrangeCount((count) => count + 1);
-          }}
-        >
-          <LayoutGrid size={16} /> Auto arrange
-        </CanvasButton>
-        {diagram.nodes.length > 0 &&
-          (['png', 'pdf'] as const).map((format) => (
-            <CanvasButton
-              key={format}
-              label={`Download as ${format.toUpperCase()}`}
-              disabled={download === 'busy'}
-              onClick={() => downloadAs(format)}
-            >
-              <Download size={16} /> {format.toUpperCase()}
-            </CanvasButton>
-          ))}
-        {download === 'failed' && (
-          <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
-            The diagram could not be downloaded.
-          </p>
-        )}
-      </div>
-      <div className="absolute right-4 top-4 z-10 flex gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
-        {NOTATIONS.map(({ id, label }) => (
-          <button
-            key={id}
-            type="button"
-            aria-pressed={notation === id}
-            onClick={() => setNotation(id)}
-            className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
-              notation === id
-                ? 'bg-slate-900 text-white'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+      <div className="pointer-events-none absolute inset-x-4 top-4 z-10 flex flex-wrap items-start justify-between gap-2 *:pointer-events-auto">
+        <div className="flex flex-wrap gap-2">
+          <CanvasButton onClick={addEntity}>
+            <Plus size={16} /> Add entity
+          </CanvasButton>
+          <CanvasButton
+            onClick={() => {
+              setPositions(clearPositions(positions, notation));
+              setArrangeCount((count) => count + 1);
+            }}
           >
-            {label}
-          </button>
-        ))}
+            <LayoutGrid size={16} /> Auto arrange
+          </CanvasButton>
+          {diagram.nodes.length > 0 &&
+            (['png', 'pdf'] as const).map((format) => (
+              <CanvasButton
+                key={format}
+                label={`Download as ${format.toUpperCase()}`}
+                disabled={download === 'busy'}
+                onClick={() => downloadAs(format)}
+              >
+                <Download size={16} /> {format.toUpperCase()}
+              </CanvasButton>
+            ))}
+          {download === 'failed' && (
+            <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
+              The diagram could not be downloaded.
+            </p>
+          )}
+        </div>
+        <div className="flex gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
+          {NOTATIONS.map(({ id, label }) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={notation === id}
+              onClick={() => setNotation(id)}
+              className={`rounded-lg px-3 py-1.5 text-sm font-semibold transition ${
+                notation === id
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <ReactFlow

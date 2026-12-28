@@ -32,6 +32,11 @@ button {
   cursor: pointer;
 }
 
+/* Edge adds its own eye next to our "Show password". */
+::-ms-reveal {
+  display: none;
+}
+
 button:disabled {
   cursor: default;
 }

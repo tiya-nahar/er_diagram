@@ -5,6 +5,14 @@
 [build.environment]
   NODE_VERSION = "22"
 
+# The Python backend on Render. For the browser it is part of this site, so the login
+# cookie works. This has to come before the rule for pages.
+[[redirects]]
+  from = "/api/*"
+  to = "https://er-diagram-47uo.onrender.com/api/:splat"
+  status = 200
+  force = true
+
 # Pages such as /designs exist only inside the app.
 [[redirects]]
   from = "/*"

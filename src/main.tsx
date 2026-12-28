@@ -8,9 +8,10 @@ import '@fontsource/kalam/latin-400.css'
 import '@fontsource/kalam/latin-700.css'
 import './index.css'
 import App from './App.tsx'
+import { startAccount } from './store/account'
 
-// The live server sleeps when unused, so wake it before anyone asks for SQL.
-if (import.meta.env.PROD) fetch('/api/health').catch(() => {})
+// This also wakes the live server, which sleeps when unused, before anyone needs SQL.
+void startAccount()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

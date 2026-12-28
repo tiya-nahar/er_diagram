@@ -6,6 +6,9 @@ import { PAGES, useRoute } from './route';
 const Dashboard = lazy(() =>
   import('./pages/Dashboard').then((module) => ({ default: module.Dashboard }))
 );
+const Login = lazy(() =>
+  import('./pages/Login').then((module) => ({ default: module.Login }))
+);
 const DesignWorkspace = lazy(() =>
   import('./components/design/DesignWorkspace').then((module) => ({
     default: module.DesignWorkspace,
@@ -24,6 +27,8 @@ export default function App() {
         <Landing />
       ) : route === '/design' ? (
         <DesignWorkspace />
+      ) : route === '/login' ? (
+        <Login />
       ) : (
         <Dashboard route={route} />
       )}

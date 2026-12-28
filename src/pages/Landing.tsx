@@ -4,6 +4,7 @@ import { Link } from '../components/Link';
 import { Logo } from '../components/Logo';
 import { examples, lendingModel } from '../model/examples';
 import { go } from '../route';
+import { useAccountStore } from '../store/account';
 import { openExample } from '../store/openExample';
 
 const WIDTH = 'mx-auto max-w-[1160px] px-6';
@@ -42,13 +43,15 @@ const SQL = `CREATE TABLE book (
 );`;
 
 export function Landing() {
+  const isLoggedIn = useAccountStore((state) => state.user !== null);
   return (
     <div className="bg-white text-[17px] text-ink">
-      <header className="border-b-2 border-ink">
+      <header className="sticky top-0 z-20 border-b-2 border-ink bg-white">
         <div className={`${WIDTH} flex flex-wrap items-center gap-x-4 gap-y-2 py-3 font-semibold max-sm:text-[15px] sm:gap-x-7`}>
           <span className="mr-auto"><Logo /></span>
           <a href="#examples" className="leading-[44px]">Examples</a>
           <Link to="/designs" className="leading-[44px]">My designs</Link>
+          {!isLoggedIn && <Link to="/login" className="leading-[44px]">Log in</Link>}
         </div>
       </header>
 
@@ -124,7 +127,7 @@ export function Landing() {
           </div>
         </section>
 
-        <section id="examples" className="squared-paper">
+        <section id="examples" className="squared-paper scroll-mt-16">
           <div className={`${WIDTH} py-16 sm:py-20`}>
             <h2 className={`${HEADING} mb-7`}>Questions you have probably been given</h2>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -156,7 +159,7 @@ export function Landing() {
           <div className={`${WIDTH} flex flex-wrap items-center justify-between gap-6 py-16`}>
             <div>
               <h2 className={HEADING}>Your designs stay with you</h2>
-              <p className="mt-2 text-lg">They are saved in your own browser, not on our server.</p>
+              <p className="mt-2 text-lg">They are saved in your own browser. With a free account you have them on every device.</p>
             </div>
             <Link to="/designs" className={`${BUTTON} bg-ink text-white hover:bg-slate-700`}>
               Start a diagram <ArrowRight size={20} />

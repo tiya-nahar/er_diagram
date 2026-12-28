@@ -4,6 +4,7 @@ import { ImportView } from '../components/design/ImportView';
 import { Link } from '../components/Link';
 import { Logo } from '../components/Logo';
 import { go, type Route } from '../route';
+import { AccountBox } from './AccountBox';
 import { ExamplesPage } from './ExamplesPage';
 import { MyDesigns } from './MyDesigns';
 
@@ -39,11 +40,9 @@ export function Dashboard({ route }: { route: Route }) {
             </Link>
           ))}
         </nav>
-        <p className="mt-auto rounded-xl bg-slate-100 p-4 text-sm max-md:hidden">
-          <b>Saved in this browser</b>
-          <br />
-          Clearing its site data deletes your designs, so download the ones you want to keep.
-        </p>
+        <div className="md:mt-auto">
+          <AccountBox />
+        </div>
       </aside>
       <main className="min-w-0 flex-1 px-5 pb-12 pt-6 md:px-8">{CONTENT[route]}</main>
     </div>

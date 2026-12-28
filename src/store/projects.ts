@@ -46,15 +46,17 @@ const parseProject = (text: string | null): Project | null => {
 
 export const projectKey = (id: string) => PROJECT_PREFIX + id;
 
-export const createProjectStore = (storage: Storage) => {
+export const createProjectStore = (storage: Storage, onChange = () => {}) => {
   const load = (id: string) => parseProject(storage.getItem(projectKey(id)));
 
   /** Throws when the browser refuses, for example because storage is full. */
-  const save = (project: Project) =>
+  const save = (project: Project) => {
     storage.setItem(
       projectKey(project.model.id),
       JSON.stringify({ format: FORMAT, ...project })
     );
+    onChange();
+  };
 
   return {
     load,
@@ -79,7 +81,10 @@ export const createProjectStore = (storage: Storage) => {
       return copy;
     },
 
-    remove: (id: string) => storage.removeItem(projectKey(id)),
+    remove: (id: string) => {
+      storage.removeItem(projectKey(id));
+      onChange();
+    },
 
     /** The project to reopen on the next visit. */
     loadCurrent: () => {
@@ -101,4 +106,13 @@ const findStorage = (): Storage | null => {
 const storage = findStorage();
 
 /** Null when this browser does not allow storage. */
-export const projects = storage && createProjectStore(storage);
+export const projects =
+  storage && createProjectStore(storage, () => listeners.forEach((listener) => listener()));
+
+const listeners = new Set<() => void>();
+
+/** Calls back after any design in this browser was saved or removed. */
+export const onProjectsChange = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};

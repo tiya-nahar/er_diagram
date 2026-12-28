@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Database, FolderOpen, ListChecks, PenLine, Redo2, TriangleAlert, Undo2, Workflow, X } from 'lucide-react';
+import { Check, Database, FolderOpen, ListChecks, PenLine, Redo2, Sparkles, TriangleAlert, Undo2, Workflow, X } from 'lucide-react';
 import { validateModel, type ValidationRule } from '../../model';
+import { useAssistantStore } from '../../store/assistant';
 import { useDesignStore, type SpotPart } from '../../store/designStore';
 import { go } from '../../route';
 import { Logo } from '../Logo';
+import { AssistantPanel } from './AssistantPanel';
 import { CanvasView } from './CanvasView';
 import { CheckView } from './CheckView';
 import { FormView } from './FormView';
@@ -52,6 +54,8 @@ export function DesignWorkspace() {
   const error = useDesignStore((state) => state.error);
   const canUndo = useDesignStore((state) => state.past.length > 0);
   const canRedo = useDesignStore((state) => state.future.length > 0);
+  const isAssistantOpen = useAssistantStore((state) => state.isOpen);
+  const { setOpen: openAssistant } = useAssistantStore.getState();
   const { run, select, showSpot, undo, redo, dismissError } = useDesignStore.getState();
 
   useEffect(() => {
@@ -118,7 +122,10 @@ export function DesignWorkspace() {
           ))}
         </nav>
 
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          <HeaderButton isOpen={isAssistantOpen} onClick={() => openAssistant(!isAssistantOpen)}>
+            <Sparkles size={16} /> Ask AI
+          </HeaderButton>
           <HeaderButton isOpen={view === 'check'} onClick={() => show('check')}>
             <ListChecks size={16} /> Check design
             {issues.length > 0 && (
@@ -146,32 +153,35 @@ export function DesignWorkspace() {
         </div>
       </header>
 
-      <main className="min-h-0 flex-1">
-        {view === 'form' && (
-          <FormView initialCard={formCard} onOpenCanvas={() => show('canvas')} />
-        )}
-        {view === 'canvas' && <CanvasView />}
-        {view === 'sql' && (
-          <SqlView
-            mustFix={issues.filter((issue) => issue.severity === 'high').length}
-            onOpenCheck={() => show('check')}
-          />
-        )}
-        {view === 'check' && (
-          <CheckView
-            issues={issues}
-            onOpen={(where, { rule, targetId }) => {
-              if (where === 'canvas') select(targetId);
-              // In the form, an attribute is found inside its entity's card.
-              const owner = model.entities.find((e) =>
-                e.attributes.some((a) => a.id === targetId)
-              );
-              show(where, owner?.id ?? targetId);
-              showSpot({ targetId, part: PART_TO_FIX[rule] });
-            }}
-          />
-        )}
-      </main>
+      <div className="flex min-h-0 flex-1 gap-4">
+        <main className="min-w-0 flex-1">
+          {view === 'form' && (
+            <FormView initialCard={formCard} onOpenCanvas={() => show('canvas')} />
+          )}
+          {view === 'canvas' && <CanvasView />}
+          {view === 'sql' && (
+            <SqlView
+              mustFix={issues.filter((issue) => issue.severity === 'high').length}
+              onOpenCheck={() => show('check')}
+            />
+          )}
+          {view === 'check' && (
+            <CheckView
+              issues={issues}
+              onOpen={(where, { rule, targetId }) => {
+                if (where === 'canvas') select(targetId);
+                // In the form, an attribute is found inside its entity's card.
+                const owner = model.entities.find((e) =>
+                  e.attributes.some((a) => a.id === targetId)
+                );
+                show(where, owner?.id ?? targetId);
+                showSpot({ targetId, part: PART_TO_FIX[rule] });
+              }}
+            />
+          )}
+        </main>
+        {isAssistantOpen && <AssistantPanel onFirstAccepted={() => show('canvas')} />}
+      </div>
 
       {error && (
         <div

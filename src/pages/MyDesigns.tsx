@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Code, Copy, Download, FolderOpen, Plus, Trash2 } from 'lucide-react';
 import { Link } from '../components/Link';
 import { downloadFile, fileNameOf } from '../download';
@@ -7,7 +7,8 @@ import { go } from '../route';
 import { useDesignStore } from '../store/designStore';
 import { openExample } from '../store/openExample';
 import { readProjectFile, writeProjectFile } from '../store/projectFile';
-import { projects, type Project } from '../store/projects';
+import { onProjectsChange, projects, type Project } from '../store/projects';
+import { AskAi } from './AskAi';
 import { DesignCard } from './DesignCard';
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -21,7 +22,8 @@ export function MyDesigns() {
   const [saved, setSaved] = useState<Project[]>(() => projects?.list() ?? []);
   const [search, setSearch] = useState('');
   const [problem, setProblem] = useState('');
-  const refresh = () => setSaved(projects?.list() ?? []);
+  // Also when designs arrive from the user's account.
+  useEffect(() => onProjectsChange(() => setSaved(projects?.list() ?? [])), []);
   const wanted = search.trim().toLowerCase();
   const found = saved.filter(({ model }) => model.name.toLowerCase().includes(wanted));
 
@@ -43,20 +45,19 @@ export function MyDesigns() {
     } catch {
       setProblem('The copy could not be saved. Browser storage may be full.');
     }
-    refresh();
   };
 
   const remove = ({ model }: Project) => {
     if (!window.confirm(`Delete "${model.name}" for good? This cannot be undone.`)) return;
     projects?.remove(model.id);
     if (model.id === currentId) openProject(null);
-    refresh();
   };
 
   return (
     <div className="space-y-9">
       <section className="space-y-4">
         <h1 className="text-3xl font-bold tracking-tight">Start something new</h1>
+        <AskAi />
         <div className="grid gap-4 lg:grid-cols-3">
           <button
             type="button"

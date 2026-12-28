@@ -5,12 +5,16 @@ from typing import Any
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from app import accounts, assistant, saved_designs
 from app.design import Design
 from app.import_design import import_sql
 from app.postgres import export_sql
 from app.sql_reader import UnreadableSql
 
 app = FastAPI(title="ER Genie API")
+app.include_router(accounts.router)
+app.include_router(saved_designs.router)
+app.include_router(assistant.router)
 
 
 class SqlExport(BaseModel):
@@ -19,6 +23,8 @@ class SqlExport(BaseModel):
 
 
 class SqlSource(BaseModel):
+    """A source of SQL to be imported."""
+
     sql: str = Field(max_length=500_000)
 
 

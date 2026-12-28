@@ -1,7 +1,8 @@
 # ER Genie backend
 
 A FastAPI service that turns a design into PostgreSQL (the **SQL** page) and SQL
-back into a design (**My designs**, then **Import from SQL**).
+back into a design (**Import SQL**). It also keeps accounts and their designs, and
+runs the AI assistant.
 
 ## Run it (Windows)
 
@@ -21,6 +22,16 @@ Every time, in a second terminal next to `npm run dev`:
 The API documentation is then at http://localhost:8000/docs.
 
 On macOS or Linux, use `.venv/bin/python` instead of `.venv\Scripts\python`.
+
+Accounts and the assistant need a `.env` file in this folder. Without it, everything
+else still works. The file is secret and never committed:
+
+```
+DATABASE_URL=postgresql://...
+GEMINI_API_KEY=...
+```
+
+The tables are created on the first request.
 
 ## Check it
 
@@ -49,6 +60,31 @@ On macOS or Linux, use `.venv/bin/python` instead of `.venv\Scripts\python`.
 
 The answer is a list of changes. The frontend shows them and applies them only
 when the user accepts. The SQL is never run.
+
+## Accounts and saved designs
+
+| File | What it does |
+| --- | --- |
+| `app/settings.py` | Reads `.env` and holds the limits |
+| `app/database.py` | The tables, and one session per request |
+| `app/accounts.py` | Register, log in, log out, delete the account |
+| `app/saved_designs.py` | Keeps designs; refuses to overwrite a version the browser has not seen |
+
+Passwords are hashed with Argon2. The login cookie holds a random token that scripts
+cannot read, and the database only has its hash. The browser works on its own copy and
+syncs it (`src/store/planSync.ts`), so designing never waits for the server.
+
+## The AI assistant
+
+| File | What it does |
+| --- | --- |
+| `app/assistant.py` | Asks Gemini, checks that the answer is complete and counts questions |
+| `app/assistant_steps.py` | Turns the AI's steps, which use names, into the app's own operations |
+
+The AI never writes SQL and never changes a design. It proposes steps, Python refuses
+those that do not fit, and the frontend applies them only when the user accepts.
+
+## Rules shared with the frontend
 
 Foreign keys follow the same rules as the diagram (`src/model/references.ts`).
 Both sides are tested with `tests/shared_design.json`; change them together.
