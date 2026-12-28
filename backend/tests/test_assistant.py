@@ -80,6 +80,12 @@ def test_adds_a_key_the_ai_forgot_to_list():
     assert reader.changes == ["Add entity Item: item_id (key)"]
 
 
+def test_deleting_what_went_with_an_entity_is_fine():
+    entity = {"action": "delete_entity", "entity": "Card"}
+    relationship = {"action": "delete_relationship", "relationship": "Owns"}
+    assert read([*BANK, entity, relationship]).changes[-1].startswith("Delete Card")
+
+
 def test_an_entity_with_its_own_key_gets_no_owner():
     reader = read([*BANK[:1], {**BANK[1], "weak": False}, BANK[2]])
     assert "assignOwner" not in [o["type"] for o in reader.operations]

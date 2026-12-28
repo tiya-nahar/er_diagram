@@ -21,6 +21,19 @@ export const frameOf = (shapes: Shape[], margin = MARGIN) => {
 };
 
 /**
+ * Text comes out a hair wider in the image than on screen, where each name's box fits
+ * it exactly, and that is enough to cut "Name" to "Na...". So names that are whole on
+ * screen may not be cut. Returns how to undo this.
+ */
+const keepNamesWhole = (viewport: HTMLElement) => {
+  const whole = [...viewport.querySelectorAll<HTMLElement>('.truncate')].filter(
+    (name) => name.scrollWidth <= name.clientWidth
+  );
+  whole.forEach((name) => (name.style.overflow = 'visible'));
+  return () => whole.forEach((name) => (name.style.overflow = ''));
+};
+
+/**
  * Draws the whole diagram as a PNG or a one-page PDF. `viewport` is the layer
  * React Flow moves and zooms; the copy that is drawn ignores both.
  */
@@ -33,6 +46,7 @@ export const drawDiagram = async (
   const { toCanvas } = await import('html-to-image');
   const { x, y, width, height } = frameOf(shapes);
 
+  const showAgain = keepNamesWhole(viewport);
   const canvas = await toCanvas(viewport, {
     width,
     height,
@@ -45,7 +59,7 @@ export const drawDiagram = async (
     },
     // The dots for connecting are controls, not part of the diagram.
     filter: (node) => !node.classList?.contains('react-flow__handle'),
-  });
+  }).finally(showAgain);
 
   if (format === 'png') {
     return new Promise((resolve, reject) =>

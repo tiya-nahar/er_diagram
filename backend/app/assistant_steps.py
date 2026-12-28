@@ -109,6 +109,7 @@ class StepReader:
         self.changes: list[str] = []
         self.entities: dict[str, _Entity] = {}
         self.relationships: list[_Relationship] = []
+        self.deleted: set[str] = set()  # Names of relationships that went with an entity.
         for source in design.entities:
             entity = _Entity(source.id, source.name, source.kind == "weak")
             for a in source.attributes:
@@ -195,6 +196,7 @@ class StepReader:
         self._add("deleteEntity", entityId=entity.id, cascade=True)
         self.changes.append(f"Delete {entity.name} and its relationships")
         del self.entities[entity.name.lower()]
+        self.deleted |= {r.name.lower() for r in self.relationships if entity.id in r.entities}
         self.relationships = [r for r in self.relationships if entity.id not in r.entities]
 
     def _add_attributes(self, step: Step) -> None:
@@ -368,6 +370,9 @@ class StepReader:
         relationship.name = step.new_name or relationship.name
 
     def _delete_relationship(self, step: Step) -> None:
+        name = _named(step.relationship, "relationship").lower()
+        if name in self.deleted and all(r.name.lower() != name for r in self.relationships):
+            return
         relationship = self._relationship(step)
         self._add("deleteRelationship", relationshipId=relationship.id, cascade=True)
         self.relationships.remove(relationship)
