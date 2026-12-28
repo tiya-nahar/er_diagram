@@ -125,7 +125,7 @@ const widthOf = (label: string, rows: CrowRow[]) =>
       180,
       label.length * 9 + 48,
       ...rows.map(
-        (row) => 84 + row.indent * 14 + row.name.length * 8 + row.detail.length * 7
+        (row) => 84 + row.indent * 14 + row.name.length * 8.6 + row.detail.length * 7
       )
     )
   );

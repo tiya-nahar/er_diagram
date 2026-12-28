@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { LayoutGrid, Plus, Trash2 } from 'lucide-react';
+import { Download, LayoutGrid, Plus, Trash2 } from 'lucide-react';
 import ReactFlow, {
   Background,
   ConnectionMode,
@@ -23,6 +23,8 @@ import {
   clearPositions,
   moveCrowNode,
 } from '../../diagram/crowsFoot';
+import { drawDiagram } from '../../diagram/exportImage';
+import { downloadFile, fileNameOf } from '../../download';
 import type { DesignModel } from '../../model';
 import { useDesignStore, type Notation } from '../../store/designStore';
 import { ChenEdgeView, ChenNodeView } from './ChenShapes';
@@ -154,6 +156,27 @@ function Diagram() {
     fitView({ padding: 0.15, maxZoom: 1.2, duration: 300 });
   }, [shapeCount, arrangeCount, notation, fitView]);
 
+  const [download, setDownload] = useState<'ready' | 'busy' | 'failed'>('ready');
+
+  const downloadAs = async (format: 'png' | 'pdf') => {
+    const viewport = document.querySelector<HTMLElement>('.react-flow__viewport');
+    if (!viewport) return;
+    setDownload('busy');
+    // The selected shape is drawn in orange, which does not belong in the file.
+    const selected = selectedId;
+    select(null);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      const file = await drawDiagram(viewport, diagram.nodes, format);
+      const suffix = notation === 'chen' ? 'chen' : 'crows_foot';
+      downloadFile(file, `${fileNameOf(model.name)}_${suffix}.${format}`);
+      setDownload('ready');
+    } catch {
+      setDownload('failed');
+    }
+    select(selected);
+  };
+
   const addEntity = () => {
     const names = new Set(model.entities.map((e) => e.name.toLowerCase()));
     let name = 'New entity';
@@ -195,7 +218,7 @@ function Diagram() {
         }
       }}
     >
-      <div className="absolute left-4 top-4 z-10 flex gap-2">
+      <div className="absolute left-4 top-4 z-10 flex flex-wrap gap-2">
         <CanvasButton onClick={addEntity}>
           <Plus size={16} /> Add entity
         </CanvasButton>
@@ -207,6 +230,22 @@ function Diagram() {
         >
           <LayoutGrid size={16} /> Auto arrange
         </CanvasButton>
+        {diagram.nodes.length > 0 &&
+          (['png', 'pdf'] as const).map((format) => (
+            <CanvasButton
+              key={format}
+              label={`Download as ${format.toUpperCase()}`}
+              disabled={download === 'busy'}
+              onClick={() => downloadAs(format)}
+            >
+              <Download size={16} /> {format.toUpperCase()}
+            </CanvasButton>
+          ))}
+        {download === 'failed' && (
+          <p role="alert" className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">
+            The diagram could not be downloaded.
+          </p>
+        )}
       </div>
       <div className="absolute right-4 top-4 z-10 flex gap-1 rounded-xl border border-slate-200 bg-white p-1 shadow-sm">
         {NOTATIONS.map(({ id, label }) => (
@@ -281,17 +320,25 @@ function Diagram() {
 }
 
 function CanvasButton({
+  label,
+  disabled,
   onClick,
   children,
 }: {
+  /** For buttons whose text alone does not say what they do. */
+  label?: string;
+  disabled?: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
   return (
     <button
       type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
       onClick={onClick}
-      className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+      className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:opacity-50"
     >
       {children}
     </button>

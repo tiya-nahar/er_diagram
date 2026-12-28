@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+@theme {
+  --font-hand: "Kalam", "Segoe Print", cursive;
+  --color-ink: #10131a;
+  --color-amber-brand: #f9b115;
+  --color-amber-soft: #ffd66b;
+  --color-amber-pale: #fff3d0;
+}
+
 :root {
   color: #0f172a;
   background: #f8fafc;
@@ -20,6 +28,14 @@ body {
     linear-gradient(180deg, #fdfdfd 0%, #f4f5f7 100%);
 }
 
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: default;
+}
+
 button,
 input,
 select,
@@ -33,6 +49,14 @@ textarea {
 
 ::selection {
   background: rgba(245, 158, 11, 0.24);
+}
+
+/* The landing page's drawing area, like a page of a graph notebook. */
+.squared-paper {
+  background-image:
+    linear-gradient(#e9ebef 1px, transparent 1px),
+    linear-gradient(90deg, #e9ebef 1px, transparent 1px);
+  background-size: 28px 28px;
 }
 
 /* Shows where a problem from the design check is. Lasts as long as SPOT_MS. */

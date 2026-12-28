@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, FileUp } from 'lucide-react';
+import { FileUp } from 'lucide-react';
 import { postJson } from '../../api';
 import {
   applyOperations,
@@ -17,13 +17,7 @@ type State =
   | { step: 'proposal'; model: DesignModel; notes: string[] };
 
 /** Turns SQL into a new design, after showing what it would be. */
-export function ImportView({
-  onBack,
-  onCreated,
-}: {
-  onBack: () => void;
-  onCreated: () => void;
-}) {
+export function ImportView({ onCreated }: { onCreated: () => void }) {
   const startNew = useDesignStore((state) => state.startNew);
   const [name, setName] = useState('');
   const [sql, setSql] = useState('');
@@ -59,79 +53,70 @@ export function ImportView({
   };
 
   return (
-    <div className="h-full overflow-y-auto">
-      <div className="mx-auto max-w-3xl space-y-5 rounded-3xl border border-slate-200 bg-white p-6">
-        <div>
-          <button
-            type="button"
-            onClick={onBack}
-            className="flex items-center gap-1 text-sm font-semibold text-slate-600 hover:text-slate-900"
-          >
-            <ArrowLeft size={16} /> My designs
-          </button>
-          <h2 className="mt-3 text-xl font-semibold">Import from SQL</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            Paste the CREATE TABLE commands of a database to get its ER diagram. The SQL is
-            only read, never run.
-          </p>
-        </div>
+    <div className="max-w-3xl space-y-5">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">Import from SQL</h1>
+        <p className="mt-1 text-slate-600">
+          Paste the CREATE TABLE commands of a database to get its ER diagram. The SQL is
+          only read, never run.
+        </p>
+      </div>
 
-        <textarea
-          aria-label="SQL to import"
-          value={sql}
-          onChange={(event) => {
-            setSql(event.target.value);
-            // What was shown no longer belongs to this text.
-            setState({ step: 'write' });
-          }}
-          placeholder={'CREATE TABLE student (\n    student_id INT PRIMARY KEY,\n    name VARCHAR(100)\n);'}
-          rows={12}
-          spellCheck={false}
-          className="w-full rounded-2xl border border-slate-300 p-4 font-mono text-sm outline-none focus:border-amber-400"
-        />
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={read}
-            disabled={!sql.trim() || state.step === 'reading'}
-            className="rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:opacity-40"
-          >
-            {state.step === 'reading' ? 'Reading…' : 'Read SQL'}
-          </button>
-          <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition focus-within:border-amber-400 hover:bg-slate-50">
-            <FileUp size={16} /> Choose a .sql file
-            <input
-              type="file"
-              accept=".sql,.txt"
-              className="sr-only"
-              onChange={(event) => {
-                void readFile(event.target.files?.[0]);
-                // Lets the same file be chosen again after it was changed.
-                event.target.value = '';
-              }}
-            />
-          </label>
-        </div>
-
-        {state.step === 'offline' && <ServerOffline onRetry={read} />}
-        {state.step === 'refused' && (
-          <p role="alert" className="rounded-2xl bg-red-50 p-4 text-sm text-red-900">
-            {state.message}
-          </p>
-        )}
-        {state.step === 'proposal' && (
-          <Proposal
-            model={state.model}
-            notes={state.notes}
-            name={name}
-            onRename={setName}
-            onAccept={() => {
-              startNew({ ...state.model, name: name.trim() || state.model.name });
-              onCreated();
+      <textarea
+        aria-label="SQL to import"
+        value={sql}
+        onChange={(event) => {
+          setSql(event.target.value);
+          // What was shown no longer belongs to this text.
+          setState({ step: 'write' });
+        }}
+        placeholder={'CREATE TABLE student (\n    student_id INT PRIMARY KEY,\n    name VARCHAR(100)\n);'}
+        rows={12}
+        spellCheck={false}
+        className="w-full rounded-2xl border border-slate-300 p-4 font-mono text-sm outline-none focus:border-amber-400"
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          onClick={read}
+          disabled={!sql.trim() || state.step === 'reading'}
+          className="rounded-xl bg-slate-900 px-5 py-2 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:opacity-40"
+        >
+          {state.step === 'reading' ? 'Reading…' : 'Read SQL'}
+        </button>
+        <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition focus-within:border-amber-400 hover:bg-slate-50">
+          <FileUp size={16} /> Choose a .sql file
+          <input
+            type="file"
+            accept=".sql,.txt"
+            className="sr-only"
+            onChange={(event) => {
+              void readFile(event.target.files?.[0]);
+              // Lets the same file be chosen again after it was changed.
+              event.target.value = '';
             }}
           />
-        )}
+        </label>
       </div>
+
+      {state.step === 'offline' && <ServerOffline onRetry={read} />}
+      {state.step === 'refused' && (
+        <p role="alert" className="rounded-2xl bg-red-50 p-4 text-sm text-red-900">
+          {state.message}
+        </p>
+      )}
+      {state.step === 'proposal' && (
+        <Proposal
+          model={state.model}
+          notes={state.notes}
+          name={name}
+          onRename={setName}
+          onAccept={() => {
+            startNew({ ...state.model, name: name.trim() || state.model.name });
+            onCreated();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -153,10 +138,10 @@ function Proposal({
 
   return (
     <section aria-label="What was found" className="space-y-4 border-t border-slate-200 pt-5">
-      <h3 className="text-lg font-semibold">
+      <h2 className="text-lg font-semibold">
         Found {entities.length} {entities.length === 1 ? 'entity' : 'entities'} and{' '}
         {relationships.length} {relationships.length === 1 ? 'relationship' : 'relationships'}
-      </h3>
+      </h2>
       <ul className="space-y-1.5 text-sm">
         {entities.map((entity) => (
           <li key={entity.id} className="break-words text-slate-600">

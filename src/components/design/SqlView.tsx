@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Download, TriangleAlert } from 'lucide-react';
 import { postJson, type ApiResult } from '../../api';
+import { downloadFile, fileNameOf } from '../../download';
 import { useDesignStore } from '../../store/designStore';
 import { ServerOffline } from './ServerOffline';
 
@@ -71,7 +72,7 @@ export function SqlView({
               </p>
             )}
             {result?.status === 'ok' && (
-              <SqlResult result={result.data} fileName={fileNameOf(model.name)} />
+              <SqlResult result={result.data} fileName={`${fileNameOf(model.name)}.sql`} />
             )}
           </>
         )}
@@ -79,9 +80,6 @@ export function SqlView({
     </div>
   );
 }
-
-const fileNameOf = (name: string) =>
-  `${name.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '_').replace(/^_|_$/g, '') || 'design'}.sql`;
 
 function SqlResult({ result: { sql, notes }, fileName }: { result: SqlExport; fileName: string }) {
   // The text that was copied, so the tick goes away when the SQL changes.
@@ -98,14 +96,7 @@ function SqlResult({ result: { sql, notes }, fileName }: { result: SqlExport; fi
     }
   };
 
-  const download = () => {
-    const url = URL.createObjectURL(new Blob([sql], { type: 'application/sql' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = fileName;
-    link.click();
-    URL.revokeObjectURL(url);
-  };
+  const download = () => downloadFile(new Blob([sql], { type: 'application/sql' }), fileName);
 
   return (
     <>

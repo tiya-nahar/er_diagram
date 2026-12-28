@@ -48,7 +48,7 @@ export interface DesignState extends Snapshot {
   /** Opens a saved project, or a blank unsaved design for null. */
   openProject: (project: Project | null) => void;
   /** Saves a new design straight away and opens it. */
-  startNew: (model: DesignModel) => void;
+  startNew: (model: DesignModel, positions?: SavedPositions) => void;
   /** Applies all operations or none, and reports whether it worked. */
   run: (...operations: ModelOperation[]) => boolean;
   /** Like run, but asks before removing anything that others depend on. */
@@ -123,9 +123,9 @@ export const useDesignStore = create<DesignState>((set, get) => {
         // Only affects which design opens first next time.
       }
     },
-    startNew: (model) => {
+    startNew: (model, positions = {}) => {
       set(opened(null));
-      change({ model });
+      change({ model, positions });
     },
 
     run: (...operations) => {

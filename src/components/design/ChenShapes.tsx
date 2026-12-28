@@ -3,7 +3,8 @@ import {
   type EdgeProps,
   type NodeProps,
 } from 'reactflow';
-import type { ChenEdge, ChenNode, ChenShape } from '../../diagram/chen';
+import { chenLine, type ChenEdge, type ChenNode, type ChenShape } from '../../diagram/chen';
+import { ChenOutline } from '../ChenOutline';
 import { CenterHandle, ConnectDots } from './handles';
 
 const COLORS: Record<'entity' | 'relationship' | 'attribute', [string, string]> = {
@@ -22,6 +23,7 @@ const colorsOf = (shape: ChenShape) =>
 export function ChenNodeView({ data, selected }: NodeProps<ChenNode>) {
   const { shape, label, underline, width, height } = data;
   const isEntity = shape.endsWith('entity');
+  const [stroke, fill] = colorsOf(shape);
 
   return (
     <div className="group relative" style={{ width, height }} title={label}>
@@ -31,7 +33,16 @@ export function ChenNodeView({ data, selected }: NodeProps<ChenNode>) {
         className="absolute inset-0 overflow-visible"
         aria-hidden
       >
-        <Outline shape={shape} width={width} height={height} selected={selected} />
+        <ChenOutline
+          shape={shape}
+          width={width}
+          height={height}
+          paint={{
+            stroke: selected ? '#f59e0b' : stroke,
+            strokeWidth: selected ? 3 : 2,
+            fill,
+          }}
+        />
       </svg>
       <div className="absolute inset-0 flex items-center justify-center px-4">
         <span
@@ -54,64 +65,6 @@ export function ChenNodeView({ data, selected }: NodeProps<ChenNode>) {
   );
 }
 
-function Outline({
-  shape,
-  width: w,
-  height: h,
-  selected,
-}: {
-  shape: ChenShape;
-  width: number;
-  height: number;
-  selected: boolean;
-}) {
-  const [stroke, fill] = colorsOf(shape);
-  const style = {
-    stroke: selected ? '#f59e0b' : stroke,
-    strokeWidth: selected ? 3 : 2,
-    fill,
-  };
-  const diamond = (inset: number) =>
-    `${w / 2},${inset} ${w - inset * 1.5},${h / 2} ${w / 2},${h - inset} ${inset * 1.5},${h / 2}`;
-  const box = (inset: number) => (
-    <rect x={inset} y={inset} width={w - 2 * inset} height={h - 2 * inset} {...style} />
-  );
-  const oval = (inset: number, dash?: string) => (
-    <ellipse
-      cx={w / 2}
-      cy={h / 2}
-      rx={w / 2 - inset}
-      ry={h / 2 - inset}
-      strokeDasharray={dash}
-      {...style}
-    />
-  );
-
-  switch (shape) {
-    case 'entity':
-      return box(1);
-    case 'weak-entity':
-      return <>{box(1)}{box(6)}</>;
-    case 'associative-entity':
-      return <>{box(1)}<polygon points={diamond(2)} {...style} fill="#ffffff" /></>;
-    case 'relationship':
-      return <polygon points={diamond(1)} {...style} />;
-    case 'identifying-relationship':
-      return (
-        <>
-          <polygon points={diamond(1)} {...style} />
-          <polygon points={diamond(7)} {...style} />
-        </>
-      );
-    case 'attribute':
-      return oval(1);
-    case 'multivalued-attribute':
-      return <>{oval(1)}{oval(5)}</>;
-    case 'derived-attribute':
-      return oval(1, '6 4');
-  }
-}
-
 export function ChenEdgeView({
   sourceX,
   sourceY,
@@ -119,12 +72,11 @@ export function ChenEdgeView({
   targetY,
   data,
 }: EdgeProps<ChenEdge>) {
-  const bend = data?.bend ?? 0;
-  const length = Math.hypot(targetX - sourceX, targetY - sourceY) || 1;
-  // A quadratic curve passes halfway to its control point, hence the doubling.
-  const controlX = (sourceX + targetX) / 2 - ((targetY - sourceY) / length) * bend * 2;
-  const controlY = (sourceY + targetY) / 2 + ((targetX - sourceX) / length) * bend * 2;
-  const path = `M ${sourceX},${sourceY} Q ${controlX},${controlY} ${targetX},${targetY}`;
+  const { path, middle } = chenLine(
+    { x: sourceX, y: sourceY },
+    { x: targetX, y: targetY },
+    data?.bend ?? 0
+  );
 
   return (
     <>
@@ -136,8 +88,8 @@ export function ChenEdgeView({
         path={path}
         style={{ stroke: '#ffffff', strokeWidth: data?.double ? 2.5 : 0 }}
         label={data?.label || undefined}
-        labelX={(sourceX + targetX) / 4 + controlX / 2}
-        labelY={(sourceY + targetY) / 4 + controlY / 2}
+        labelX={middle.x}
+        labelY={middle.y}
         labelStyle={{ fontSize: 14, fontWeight: 600, fill: '#0f172a' }}
         labelBgPadding={[6, 3]}
         labelBgBorderRadius={6}

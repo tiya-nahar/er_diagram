@@ -2,16 +2,16 @@ import { useEffect, useMemo, useState } from 'react';
 import { Check, Database, FolderOpen, ListChecks, PenLine, Redo2, TriangleAlert, Undo2, Workflow, X } from 'lucide-react';
 import { validateModel, type ValidationRule } from '../../model';
 import { useDesignStore, type SpotPart } from '../../store/designStore';
+import { go } from '../../route';
+import { Logo } from '../Logo';
 import { CanvasView } from './CanvasView';
 import { CheckView } from './CheckView';
 import { FormView } from './FormView';
-import { ImportView } from './ImportView';
-import { ProjectsView } from './ProjectsView';
 import { SqlView } from './SqlView';
 import { TextField } from './fields';
 import { isTyping } from './isTyping';
 
-type View = 'form' | 'canvas' | 'sql' | 'check' | 'projects' | 'import';
+type View = 'form' | 'canvas' | 'sql' | 'check';
 
 const VIEWS = [
   { id: 'form', label: 'Form', Icon: PenLine },
@@ -34,7 +34,10 @@ const PART_TO_FIX: Record<ValidationRule, SpotPart> = {
 
 /** Form and canvas are two ways to edit the same Design Model; SQL is made from it. */
 export function DesignWorkspace() {
-  const [view, setView] = useState<View>('form');
+  // A design with something in it opens as its diagram, a new one as the form.
+  const [view, setView] = useState<View>(() =>
+    useDesignStore.getState().model.entities.length > 0 ? 'canvas' : 'form'
+  );
   // The card the form opens with, when a problem in the check leads there.
   const [formCard, setFormCard] = useState<string | null>(null);
   const show = (next: View, card: string | null = null) => {
@@ -76,7 +79,7 @@ export function DesignWorkspace() {
   return (
     <div className="flex h-screen flex-col gap-4 p-4 text-slate-900">
       <header className="flex flex-wrap items-center gap-4 rounded-3xl border border-slate-200 bg-white px-5 py-3">
-        <h1 className="text-lg font-bold">ER Genie</h1>
+        <Logo />
         <TextField
           label="Design name"
           value={name}
@@ -131,9 +134,7 @@ export function DesignWorkspace() {
               </span>
             )}
           </HeaderButton>
-          <HeaderButton
-            isOpen={view === 'projects' || view === 'import'}
-            onClick={() => show('projects')}>
+          <HeaderButton isOpen={false} onClick={() => go('/designs')}>
             <FolderOpen size={16} /> My designs
           </HeaderButton>
           <HistoryButton label="Undo" onClick={undo} disabled={!canUndo}>
@@ -169,12 +170,6 @@ export function DesignWorkspace() {
               showSpot({ targetId, part: PART_TO_FIX[rule] });
             }}
           />
-        )}
-        {view === 'projects' && (
-          <ProjectsView onOpen={() => show('form')} onImport={() => show('import')} />
-        )}
-        {view === 'import' && (
-          <ImportView onBack={() => show('projects')} onCreated={() => show('canvas')} />
         )}
       </main>
 

@@ -63,7 +63,7 @@ const ROW_GAP = 72;
 const COLUMN_GAP = 16;
 
 const textWidth = (label: string, min: number, padding: number) =>
-  Math.min(260, Math.max(min, label.length * 8 + padding));
+  Math.min(260, Math.max(min, label.length * 8.6 + padding));
 
 const attributeWidth = (attribute: ModelAttribute) =>
   textWidth(attribute.name, 88, 36);
@@ -316,6 +316,23 @@ export const buildChenDiagram = (
   });
 
   return { nodes, edges };
+};
+
+/** The curve between two centres, and the point halfway along it. */
+export const chenLine = (from: Point, to: Point, bend: number) => {
+  const length = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  // A quadratic curve passes halfway to its control point, hence the doubling.
+  const control = {
+    x: (from.x + to.x) / 2 - ((to.y - from.y) / length) * bend * 2,
+    y: (from.y + to.y) / 2 + ((to.x - from.x) / length) * bend * 2,
+  };
+  return {
+    path: `M ${from.x},${from.y} Q ${control.x},${control.y} ${to.x},${to.y}`,
+    middle: {
+      x: (from.x + to.x) / 4 + control.x / 2,
+      y: (from.y + to.y) / 4 + control.y / 2,
+    },
+  };
 };
 
 /**

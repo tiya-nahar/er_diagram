@@ -11,7 +11,11 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource/kalam": "^6.0.0",
+    "@fontsource/space-grotesk": "^6.0.1",
     "dagre": "^0.8.5",
+    "html-to-image": "^2.3.41",
+    "jspdf": "^4.2.1",
     "lucide-react": "^0.409.0",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
