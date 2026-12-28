@@ -2,6 +2,7 @@
 
 import logging
 import time
+from copy import deepcopy
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -23,7 +24,9 @@ log = logging.getLogger("uvicorn.error")
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 # The website's host gives up on an answer after about 26 seconds.
 TIME_LIMIT = 24
-WHOLE_TOPIC = 8  # Entities.
+WHOLE_TOPIC = 8  # Entities, unless they ask for another number.
+MOST_WANTED = 20  # Of anything, because more does not fit in one answer.
+TIMES_ASKED_AGAIN = 2
 LONGEST_WAIT = 15  # For one model.
 ROUNDS = 3  # How often each model is asked.
 TIME_FOR_ONE_TRY = 6
@@ -45,9 +48,11 @@ You get the current design and a message. Return "reply" and "steps".
 - Asked for the diagram, design or database of a whole topic, such as "ER diagram for a
   hotel": it is a "whole_topic". Make a complete one with 8 to 10 entities, even if only a
   few were mentioned. List them all in "plan" first, then add and connect every one.
-  Include the people, places, things and events of that topic, each with 3 to 5 attributes,
+  Include the people, places, things and events of that topic, each with 4 to 6 attributes,
   and a way from every entity to every other one over relationships. It is only a
   "small_design" if they ask for a small or simple one, or for exactly the entities they list.
+- Numbers they ask for come first: put them in "min_entities" and "min_attributes" and give
+  that many. "10 entities and 8-10 attributes" means 8 to 10 attributes in every entity.
 - While the design is called "Untitled design", also give it a short fitting "title".
 - Change only what was asked. Use the exact names from the design for things that exist.
 - Asked for something that is not about databases: say what you can help with instead.
@@ -90,8 +95,15 @@ class Draft(BaseModel):
     """The form the AI has to fill in, from top to bottom, so it plans before it writes."""
 
     request: Literal["whole_topic", "small_design", "change", "question"]
+    min_entities: int | None = Field(
+        default=None, description="Only if they ask for a number: the fewest entities they want."
+    )
+    min_attributes: int | None = Field(
+        default=None,
+        description="Only if they ask for a number: the fewest attributes in each entity.",
+    )
     plan: list[str] = Field(
-        default_factory=list, description="whole_topic: the names of all 8 to 10 entities."
+        default_factory=list, description="whole_topic: the names of all entities."
     )
     reply: str
     title: str | None = Field(default=None, description="Only for an untitled design.")
@@ -134,44 +146,62 @@ def _answer(question: Question) -> tuple[str, StepReader]:
         is_first = len(contents) == len(question.history) + 1
         return is_first and deadline - time.monotonic() > TIME_FOR_ONE_TRY
 
-    title = None
-    unfinished = None
+    first: Draft | None = None
+    done: StepReader | None = None
+    asked_again = 0
+
+    def may_ask_again() -> bool:
+        return asked_again < TIMES_ASKED_AGAIN and deadline - time.monotonic() > TIME_FOR_ONE_TRY
+
     while True:
         try:
             text = _ask_gemini(contents, deadline)
         except HTTPException:
-            if unfinished:
-                return unfinished
+            if first and done:  # Something unfinished is still better than nothing.
+                return first.reply, done
             raise
         try:
             draft = Draft.model_validate_json(text)
-            reader = StepReader(question.design)
-            title = title or draft.title
-            if draft.steps and title and question.design.name == UNTITLED:
-                reader.name_design(title)
-            for step in draft.steps:
-                reader.read(step)
-            missing = _what_is_missing(draft, reader)
-            if missing and may_correct():
-                # Something small is still better than nothing.
-                unfinished = draft.reply, reader
-                raise StepError(missing)
-            # The user never saw the unfinished design, so a reply about its correction
-            # would only confuse them.
-            return unfinished[0] if unfinished else draft.reply, reader
+            if first is None or done is None:
+                reader = StepReader(question.design)
+                if draft.steps and draft.title and question.design.name == UNTITLED:
+                    reader.name_design(draft.title)
+                for step in draft.steps:
+                    reader.read(step)
+                first, done = draft, reader
+            else:
+                done = _add_what_fits(done, draft.steps)
+            problem = _what_is_missing(first, done)
+            request = f"Good, that is kept. {problem} Send only the further steps for this."
         except (ValidationError, StepError) as error:
             log.warning("The assistant's answer did not fit: %s", str(error)[:300])
-            if not may_correct():
-                if unfinished:
-                    return unfinished
-                raise HTTPException(
-                    502, "The assistant's answer did not fit your design. Try other words."
-                ) from error
-            # One chance to correct it.
-            contents += [
-                {"role": "model", "parts": [{"text": text}]},
-                {"role": "user", "parts": [{"text": f"{error} Send all steps again, corrected."}]},
-            ]
+            problem = str(error)
+            request = f"{problem} Send all steps again, corrected."
+
+        if not problem or not may_ask_again():
+            if first and done:
+                return first.reply, done
+            raise HTTPException(
+                502, "The assistant's answer did not fit your design. Try other words."
+            )
+        asked_again += 1
+        contents += [
+            {"role": "model", "parts": [{"text": text}]},
+            {"role": "user", "parts": [{"text": request}]},
+        ]
+
+
+def _add_what_fits(done: StepReader, steps: list[Step]) -> StepReader:
+    """Additions to a design that already works, so one that does not fit is left out."""
+    for step in steps:
+        longer = deepcopy(done)
+        try:
+            longer.read(step)
+        except StepError as error:
+            log.info("Left out an addition: %s", error)
+        else:
+            done = longer
+    return done
 
 
 def _what_is_missing(draft: Draft, reader: StepReader) -> str:
@@ -179,11 +209,17 @@ def _what_is_missing(draft: Draft, reader: StepReader) -> str:
     if draft.request != "whole_topic":
         return ""
     problems = []
-    if len(reader.entities) < WHOLE_TOPIC:
-        problems.append(
-            f"The design has only {len(reader.entities)} entities. "
-            f"A whole topic needs at least {WHOLE_TOPIC}."
-        )
+    wanted = min(draft.min_entities or WHOLE_TOPIC, MOST_WANTED)
+    if len(reader.entities) < wanted:
+        problems.append(f"There are only {len(reader.entities)} entities, not {wanted}.")
+    each = min(draft.min_attributes or 0, MOST_WANTED)
+    short = [
+        f"{e.name} ({each - len(e.attributes)} more)"
+        for e in reader.entities.values()
+        if len(e.attributes) < each
+    ]
+    if short:
+        problems.append(f"These need more attributes: {', '.join(short)}.")
     # The largest group is the design; the others still need a way to reach it.
     for group in _connected_groups(reader)[1:]:
         problems.append(

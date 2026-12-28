@@ -142,18 +142,27 @@ def test_names_only_an_untitled_design(client, gemini):
     assert operations[0] == {"type": "renameModel", "name": "Bank"}
 
 
-def test_a_whole_topic_has_to_be_complete(client, gemini):
+def test_a_whole_topic_is_completed(client, gemini):
     answers, asked = gemini
-    short = json.dumps({"request": "whole_topic", "reply": "Short", "steps": BANK})
-    answers += [short, "not json"]
-    # Asked again once, and what it had is kept when that goes wrong.
-    body = {"message": "Make a bank", "design": {"name": "Bank"}}
-    assert client.post("/api/assistant", json=body).json()["reply"] == "Short"
-    longer = json.dumps({"request": "change", "reply": "Fixed it", "steps": BANK[:1]})
-    answers += [short, longer]
-    corrected = client.post("/api/assistant", json=body).json()
-    assert corrected["reply"] == "Short" and len(corrected["changes"]) == 1
-    assert "only 2 entities" in asked[1]["contents"][-1]["parts"][0]["text"]
+    body = {"message": "Make a bank, 2 attributes each", "design": {"name": "Bank"}}
+    first = {"request": "whole_topic", "min_entities": 2, "min_attributes": 2, "reply": "Bank"}
+    name = {"name": "Name"}
+    more = [
+        {"action": "add_attributes", "entity": "Customer", "attributes": [name]},
+        {"action": "add_attributes", "entity": "Nobody", "attributes": [name]},
+        {"action": "add_attributes", "entity": "Card", "attributes": [name]},
+    ]
+    answers += [
+        json.dumps({**first, "steps": BANK}),
+        json.dumps({"request": "change", "reply": "Added", "steps": more}),
+    ]
+    answer = client.post("/api/assistant", json=body).json()
+    assert "Customer (1 more), Card (1 more)" in asked[1]["contents"][-1]["parts"][0]["text"]
+    assert answer["reply"] == "Bank" and len(answer["changes"]) == 5
+
+    # What it has is kept when asking for more goes wrong.
+    answers += [json.dumps({**first, "steps": BANK}), "not json", "not json"]
+    assert len(client.post("/api/assistant", json=body).json()["changes"]) == 3
 
 
 def test_finds_parts_that_are_cut_off():
@@ -171,14 +180,14 @@ def test_finds_parts_that_are_cut_off():
     assert len(_connected_groups(read([*steps, link("B", "C")]))) == 1
 
 
-def test_gets_one_chance_to_correct_itself(client, gemini):
+def test_gets_a_chance_to_correct_itself(client, gemini):
     answers, asked = gemini
     steps = [{"action": "delete_entity", "entity": "Nobody"}]
     bad = json.dumps({"request": "change", "reply": "", "steps": steps})
     answers += [bad, json.dumps({"request": "change", "reply": "Sorry."})]
     assert ask(client).json()["reply"] == "Sorry."
     assert 'no entity named "Nobody"' in asked[1]["contents"][-1]["parts"][0]["text"]
-    answers += [bad, "not json"]
+    answers += [bad, "not json", "not json"]
     assert ask(client).status_code == 502
 
 
