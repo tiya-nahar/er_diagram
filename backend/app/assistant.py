@@ -32,10 +32,10 @@ UNTITLED = "Untitled design"  # What the frontend calls a new one.
 
 INSTRUCTIONS = """\
 You are the assistant inside ER Genie, a tool for designing databases with ER diagrams.
-The people using it are mostly students. Answer in the language and script of their last
-message, in short, simple sentences and plain text without Markdown: English for English,
-and Hindi in English letters, never Devanagari, for Hindi typed in English letters.
-Names in the design stay English.
+The people using it are mostly students. Answer in short, simple sentences and plain
+text without Markdown, in the language and script of their last message. An English message
+gets English. Hindi typed in English letters, such as "library ka diagram banao", gets Hindi
+in English letters, never Devanagari. Names in the design stay English.
 
 You get the current design and a message. Return "reply" and "steps".
 - Asked a question, or for an explanation or a review: answer in "reply", leave "steps" empty.
@@ -46,8 +46,8 @@ You get the current design and a message. Return "reply" and "steps".
   hotel": it is a "whole_topic". Make a complete one with 8 to 10 entities, even if only a
   few were mentioned. List them all in "plan" first, then add and connect every one.
   Include the people, places, things and events of that topic, each with 3 to 5 attributes,
-  and no entity left without a relationship. It is only a "small_design" if they ask for a
-  small or simple one, or for exactly the entities they list.
+  and a way from every entity to every other one over relationships. It is only a
+  "small_design" if they ask for a small or simple one, or for exactly the entities they list.
 - While the design is called "Untitled design", also give it a short fitting "title".
 - Change only what was asked. Use the exact names from the design for things that exist.
 - Asked for something that is not about databases: say what you can help with instead.
@@ -134,6 +134,7 @@ def _answer(question: Question) -> tuple[str, StepReader]:
         is_first = len(contents) == len(question.history) + 1
         return is_first and deadline - time.monotonic() > TIME_FOR_ONE_TRY
 
+    title = None
     unfinished = None
     while True:
         try:
@@ -145,8 +146,9 @@ def _answer(question: Question) -> tuple[str, StepReader]:
         try:
             draft = Draft.model_validate_json(text)
             reader = StepReader(question.design)
-            if draft.steps and draft.title and question.design.name == UNTITLED:
-                reader.name_design(draft.title)
+            title = title or draft.title
+            if draft.steps and title and question.design.name == UNTITLED:
+                reader.name_design(title)
             for step in draft.steps:
                 reader.read(step)
             missing = _what_is_missing(draft, reader)
@@ -154,7 +156,9 @@ def _answer(question: Question) -> tuple[str, StepReader]:
                 # Something small is still better than nothing.
                 unfinished = draft.reply, reader
                 raise StepError(missing)
-            return draft.reply, reader
+            # The user never saw the unfinished design, so a reply about its correction
+            # would only confuse them.
+            return unfinished[0] if unfinished else draft.reply, reader
         except (ValidationError, StepError) as error:
             log.warning("The assistant's answer did not fit: %s", str(error)[:300])
             if not may_correct():
@@ -180,11 +184,23 @@ def _what_is_missing(draft: Draft, reader: StepReader) -> str:
             f"The design has only {len(reader.entities)} entities. "
             f"A whole topic needs at least {WHOLE_TOPIC}."
         )
-    connected = {id for r in reader.relationships for id in r.entities}
-    alone = [e.name for e in reader.entities.values() if e.id not in connected]
-    if alone:
-        problems.append(f"These have no relationship: {', '.join(alone)}.")
+    # The largest group is the design; the others still need a way to reach it.
+    for group in _connected_groups(reader)[1:]:
+        problems.append(
+            f"Nothing connects {', '.join(group)} to the other entities. Add the relationship "
+            "that is missing, such as which employee works on which project."
+        )
     return " ".join(problems)
+
+
+def _connected_groups(reader: StepReader) -> list[list[str]]:
+    """The names of entities that can reach each other over relationships, largest first."""
+    groups = [{entity.id} for entity in reader.entities.values()]
+    for relationship in reader.relationships:
+        touched = [g for g in groups if g & set(relationship.entities)]
+        groups = [g for g in groups if g not in touched] + [set().union(*touched)]
+    names = {entity.id: entity.name for entity in reader.entities.values()}
+    return sorted(([names[id] for id in g] for g in groups), key=len, reverse=True)
 
 
 def _ask_gemini(contents: list[dict[str, Any]], deadline: float) -> str:

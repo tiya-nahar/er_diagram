@@ -296,9 +296,10 @@ class StepReader:
 
         required = [bool(step.first_required), bool(step.second_required)]
         weak = self._entity(step.identifies) if step.identifies else None
+        if weak and (weak not in (first, second) or first is second or not weak.weak):
+            # Said of an entity with a key of its own, which needs no owner.
+            weak = None
         if weak:
-            if weak not in (first, second) or first is second or not weak.weak:
-                raise StepError(f'identifies must be a weak entity that "{name}" connects.')
             if (step.second_count if weak is first else step.first_count) != "1":
                 raise StepError(f'The owner side of "{name}" must have count 1.')
             # A weak entity cannot exist without its owner.

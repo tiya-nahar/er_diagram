@@ -4,7 +4,7 @@ from pathlib import Path
 import httpx
 import pytest
 
-from app.assistant import ROUNDS, describe
+from app.assistant import ROUNDS, _connected_groups, describe
 from app.assistant_steps import Step, StepError, StepReader
 from app.design import Design
 from app.settings import get_settings
@@ -80,6 +80,11 @@ def test_adds_a_key_the_ai_forgot_to_list():
     assert reader.changes == ["Add entity Item: item_id (key)"]
 
 
+def test_an_entity_with_its_own_key_gets_no_owner():
+    reader = read([*BANK[:1], {**BANK[1], "weak": False}, BANK[2]])
+    assert "assignOwner" not in [o["type"] for o in reader.operations]
+
+
 def test_later_steps_know_the_new_names():
     rename = {"action": "rename_entity", "entity": "Customer", "new_name": "Client"}
     delete = {"action": "delete_entity", "entity": "Client"}
@@ -138,7 +143,26 @@ def test_a_whole_topic_has_to_be_complete(client, gemini):
     # Asked again once, and what it had is kept when that goes wrong.
     body = {"message": "Make a bank", "design": {"name": "Bank"}}
     assert client.post("/api/assistant", json=body).json()["reply"] == "Short"
+    longer = json.dumps({"request": "change", "reply": "Fixed it", "steps": BANK[:1]})
+    answers += [short, longer]
+    corrected = client.post("/api/assistant", json=body).json()
+    assert corrected["reply"] == "Short" and len(corrected["changes"]) == 1
     assert "only 2 entities" in asked[1]["contents"][-1]["parts"][0]["text"]
+
+
+def test_finds_parts_that_are_cut_off():
+    def entity(name):
+        return {"action": "add_entity", "entity": name}
+
+    def link(first, second):
+        return {"action": "add_relationship", "relationship": f"{first}{second}",
+                "first_entity": first, "second_entity": second,
+                "first_count": "1", "second_count": "N"}
+
+    steps = [*map(entity, "ABCDE"), link("A", "B"), link("C", "D"), link("D", "E")]
+    groups = _connected_groups(read(steps))
+    assert [sorted(group) for group in groups] == [["C", "D", "E"], ["A", "B"]]
+    assert len(_connected_groups(read([*steps, link("B", "C")]))) == 1
 
 
 def test_gets_one_chance_to_correct_itself(client, gemini):
